@@ -367,7 +367,7 @@ async function consultGemini(text, analysis, q) {
   const result = await api("assistant" + coord(place), {
     method: "POST", headers: {"Content-Type":"application/json"},
     body: JSON.stringify({text,analysis:analysis.slice(0,2500),day,lang,unit,history,
-      time:weather.current.time,place:place.name}),
+      time:weather.current.time,place:place.name,snapshot:weather.snapshot}),
   });
   showEngine(result.reason !== "missing");
   return result;

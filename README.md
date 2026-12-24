@@ -74,7 +74,7 @@ Run `python -m unittest discover -s tests -v` to check the parser, API validatio
 ## Limits and privacy
 
 - The Alerts page checks forecast-based thresholds. It is not an official warning feed or a safety service. For Indian warnings use the [India Meteorological Department](https://mausam.imd.gov.in/). The app does not send emergency notifications.
-- Live data and location search require internet. If the initial forecast request fails, the saved demo shows Hyderabad with its original date. No current readings can be inferred from it.
+- Live data and location search require internet. The hosted app requests the forecast directly from Open-Meteo in the browser and submits it to Flask for model analysis. The browser and server can each provide a fallback for the other. Browser snapshots have isolated IDs and expire after 20 minutes. If both paths fail, the saved demo shows Hyderabad with its original date. No current readings can be inferred from it.
 - Location and chat history are stored in this browser. Clear chats from History. Place searches and coordinates go to Open-Meteo. Voice input depends on browser support, microphone permission and possibly the browser vendor's online recognition service. Typed chat works independently.
 - The app is intended for classroom demonstrations. Public visitors can use the hosted assistant. The app doesn't implement user accounts, distributed ingestion, native mobile installation or aviation and marine briefings.
 

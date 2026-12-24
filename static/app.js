@@ -223,11 +223,30 @@ function render() {
         "</span></div>";
   $("rows").innerHTML = rows;
 }
+async function browserForecast(p) {
+  const params = new URLSearchParams({
+    latitude:p.lat, longitude:p.lon, timezone:"auto",past_days:7,forecast_days:7,
+    current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m",
+    hourly:"temperature_2m,precipitation_probability,weather_code,wind_speed_10m,relative_humidity_2m,is_day,uv_index",
+    daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
+  });
+  const r = await fetch("https://api.open-meteo.com/v1/forecast?" + params, {
+    signal: AbortSignal.timeout(12000),referrerPolicy:"no-referrer",
+  });
+  if (!r.ok) throw Error("Forecast unavailable");
+  return api("weather"+coord(p),{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(await r.json()),
+  });
+}
 async function load(p, force = false) {
   const id = ++weatherSeq;
   $("city").textContent = p.name + "…";
   try {
-    const w = await api("weather" + coord(p) + (force ? "&refresh=1" : ""));
+    const serverForecast = () => api("weather" + coord(p) + (force ? "&refresh=1" : ""));
+    const w = ["localhost","127.0.0.1"].includes(location.hostname)
+      ? await serverForecast().catch(() => browserForecast(p))
+      : await browserForecast(p).catch(serverForecast);
     if (id !== weatherSeq) return false;
     weather = w;
     place = p;

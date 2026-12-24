@@ -6,6 +6,8 @@ from functools import lru_cache
 import json
 import os
 import re
+import secrets
+import math
 import time
 from threading import Lock
 
@@ -42,6 +44,8 @@ def health():
 
 @app.before_request
 def limit_api():
+    if request.method == "POST" and request.path == "/api/weather":
+        request.max_content_length = 65536
     if os.getenv("WEATHERGPT_HOSTED") != "1" or not request.path.startswith("/api/"):
         return
     client = request.access_route[-1] if request.access_route else request.remote_addr
@@ -154,6 +158,10 @@ def weather(c):
         hourly=HOURS,
         daily=DAYS,
     )
+    return prepare_forecast(c, d)
+
+
+def prepare_forecast(c, d):
     d["fetched"] = int(time.time())
     if (
         abs(c["latitude"] - 17.385) < 0.25
@@ -179,6 +187,63 @@ def weather(c):
     for key, start in [("hourly", 168), ("daily", 7)]:
         d[key] = {k: v[start:] for k, v in d[key].items()}
     return d
+
+
+def valid_snapshot(raw):
+    """Accept only Open-Meteo's fixed-size numeric series and ISO timestamps."""
+
+    def check(key, value):
+        if key in ("time", "sunrise", "sunset"):
+            return isinstance(value, str) and re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?", value
+            )
+        return value is None or (
+            type(value) in (int, float)
+            and -100000 < value < 100000
+            and math.isfinite(value)
+        )
+
+    if not isinstance(raw, dict) or not isinstance(raw.get("timezone"), str):
+        return False
+    for group, fields, size in (
+        ("current", TODAY_FIELDS, 0),
+        ("hourly", HOURS, 336),
+        ("daily", DAYS, 14),
+    ):
+        items = raw.get(group)
+        if not isinstance(items, dict):
+            return False
+        for field in ["time", *fields.split(",")]:
+            if field not in items:
+                return False
+            values = items[field] if size else [items[field]]
+            if (
+                not isinstance(values, list)
+                or len(values) != (size or 1)
+                or not all(check(field, v) for v in values)
+            ):
+                return False
+    return True
+
+
+@app.post("/api/weather")
+def browser_forecast():
+    """Keep client-supplied weather separate from shared server forecasts."""
+    c = coords()
+    raw = request.get_json()
+    if not valid_snapshot(raw):
+        raise ValueError()
+    d = {"timezone": raw["timezone"][:80]}
+    for group, fields in (
+        ("current", TODAY_FIELDS),
+        ("hourly", HOURS),
+        ("daily", DAYS),
+    ):
+        d[group] = {k: raw[group][k] for k in ["time", *fields.split(",")]}
+    token = secrets.token_urlsafe(24)
+    data = prepare_forecast(c, d)
+    data["snapshot"] = token
+    return cached(("browser", token, *c.values()), 1200, lambda: data)
 
 
 @app.get("/api/weather")
@@ -451,7 +516,16 @@ def assistant():
     if not key:
         return jsonify(source="local", reason="missing")
     c = coords()
-    data = cached(("weather", *c.values()), 600, lambda: weather(c))
+    token = payload.get("snapshot")
+    if token:
+        if not isinstance(token, str):
+            raise ValueError()
+        with lock:
+            expires, data = cache.get(("browser", token, *c.values()), (0, None))
+        if time.time() >= expires:
+            return jsonify(source="local", reason="refresh")
+    else:
+        data = cached(("weather", *c.values()), 600, lambda: weather(c))
     if data["current"]["time"] != payload.get("time"):
         return jsonify(source="local", reason="refresh")
     facts = gemini.context(payload, data)

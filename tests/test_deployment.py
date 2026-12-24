@@ -25,3 +25,38 @@ class DeploymentTests(unittest.TestCase):
             self.assertEqual(self.client.get("/api/places?q=a").status_code, 200)
         self.assertEqual(self.client.get("/api/places?q=a").status_code, 429)
         self.assertEqual(self.client.get("/healthz").status_code, 200)
+
+    @patch("gemini.read_key", return_value="testonly")
+    @patch("gemini.generate", return_value=("Forecast", None))
+    def test_browser_fallback(self, generate, key):
+        forecast = self.client.get("/api/sample").json
+        for group in ("daily", "hourly"):
+            for values in forecast[group].values():
+                values.extend(values[:])
+        coords = "?lat=17.385&lon=78.486"
+        result = self.client.post("/api/weather" + coords, json=forecast)
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("ml", result.json)
+        self.assertNotIn("sample", result.json)
+        payload = dict(
+            text="weather",
+            lang="en",
+            unit="C",
+            analysis="temperature",
+            place="Hyderabad",
+            time=forecast["current"]["time"],
+            snapshot=result.json["snapshot"],
+        )
+        self.assertEqual(
+            self.client.post("/api/assistant" + coords, json=payload).json["source"],
+            "gemini",
+        )
+        payload["snapshot"] = "other"
+        self.assertEqual(
+            self.client.post("/api/assistant" + coords, json=payload).json["source"],
+            "local",
+        )
+        forecast["current"]["temperature_2m"] = "no"
+        self.assertEqual(
+            self.client.post("/api/weather" + coords, json=forecast).status_code, 400
+        )
