@@ -5,7 +5,7 @@ let place = JSON.parse(localStorage.place || "null") || home,
   lang = localStorage.lang || "en",
   unit = localStorage.unit || "C";
 let tab = "assistant",
-  hourly = false,
+  outlook = "week",
   pending = false,
   generation = 0,
   weatherSeq = 0,
@@ -83,11 +83,7 @@ function translate() {
     alertText: ["Alerts", "హెచ్చరికలు", "चेतावनी"],
     histText: ["History", "చరిత్ర", "इतिहास"],
     newText: ["New chat", "కొత్త చాట్", "नई चैट"],
-    heading: [
-      "What’s the weather like?",
-      "వాతావరణం ఎలా ఉంది?",
-      "मौसम कैसा है?",
-    ],
+    heading: ["What’s the weather like?", "వాతావరణం ఎలా ఉంది?", "मौसम कैसा है?"],
     subtitle: [
       "Ask about forecasts, rain chances, or the best time to go out.",
       "వర్షం, ఉష్ణోగ్రత లేదా బయటికి వెళ్ళే సమయం గురించి అడగండి.",
@@ -95,6 +91,7 @@ function translate() {
     ],
     week: ["7-day forecast", "7 రోజుల అంచనా", "7 दिन का मौसम"],
     hour: ["Hourly", "గంటల వారీగా", "हर घंटे"],
+    rain: ["Rain", "వర్షం", "बारिश"],
   };
   Object.entries(labels).forEach(([id, l]) => ($(id).textContent = tr(...l)));
   $("query").placeholder = tr(
@@ -107,12 +104,7 @@ function translate() {
     ["rain", "Will it rain today?", "ఈరోజు వర్షం పడుతుందా?", "आज बारिश होगी?"],
     ["sun", "Best time to go outside?", "బయటికి వెళ్లే సమయం?", "बाहर कब जाएं?"],
     ["calendar", "Weekly forecast", "ఈ వారం వాతావరణం", "सप्ताह का मौसम"],
-    [
-      "sunset",
-      "When is sunset?",
-      "సూర్యాస్తమయం ఎప్పుడు?",
-      "सूर्यास्त कब होगा?",
-    ],
+    ["sunset", "When is sunset?", "సూర్యాస్తమయం ఎప్పుడు?", "सूर्यास्त कब होगा?"],
   ];
   $("suggestions").innerHTML = questions
     .map(
@@ -130,6 +122,24 @@ function translate() {
     .forEach((b) => (b.onclick = () => ask(b.textContent)));
   if (weather) render();
   showTab(tab);
+}
+function expiredForecast(data) {
+  return (
+    !data.sample && (data.stale || Date.now() - data.fetched * 1000 >= 600000)
+  );
+}
+function savedNotice() {
+  return (
+    place.name +
+    " · " +
+    weather.current.time.replace("T", " ") +
+    "\n" +
+    tr(
+      "Saved forecast only. Refresh for live weather.",
+      "ఇది పాత అంచనా. తాజా సమాచారం కోసం రిఫ్రెష్ చేయండి.",
+      "यह पुराना पूर्वानुमान है। ताज़ा जानकारी के लिए रीफ़्रेश करें।",
+    )
+  );
 }
 function render() {
   const c = weather.current,
@@ -151,7 +161,7 @@ function render() {
     (weather.sample
       ? " · Offline demo"
       : weather.stale
-        ? " · Saved forecast"
+        ? tr(" · Saved forecast", " · పాత అంచనా", " · पुराना पूर्वानुमान")
         : "");
   $("conditions").innerHTML =
     '<div class="date">' +
@@ -184,20 +194,27 @@ function render() {
     icon("refresh") +
     (weather.sample
       ? "Offline demo · " + c.time.slice(0, 10)
-      : tr("Updated", "నవీకరణ", "अपडेट") +
-        " " +
-        clock(c.time) +
-        " · " +
-        esc(weather.timezone)) +
+      : weather.stale
+        ? tr("Retry", "మళ్ళీ ప్రయత్నించండి", "फिर कोशिश करें") +
+          " · " +
+          esc(c.time.replace("T", " "))
+        : tr("Updated", "నవీకరణ", "अपडेट") +
+          " " +
+          clock(c.time) +
+          " · " +
+          esc(weather.timezone)) +
     "</button>";
   $("reload").onclick = () => load(place, true);
-  $("week").classList.toggle("on", !hourly);
-  $("hour").classList.toggle("on", hourly);
+  for (const button of document.querySelectorAll(".switch button")) {
+    button.classList.toggle("on", outlook === button.id);
+    button.setAttribute("aria-pressed", String(outlook === button.id));
+  }
+  if (outlook === "rain") return renderRain();
   let lo = Math.min(...d.temperature_2m_min),
     range = Math.max(1, Math.max(...d.temperature_2m_max) - lo);
   const pop = (v) => '<span class="pop">' + icon("drop") + pct(v) + "</span>";
   let rows = "";
-  if (!hourly)
+  if (outlook === "week")
     d.time.forEach((t, i) => {
       const a = d.temperature_2m_min[i],
         b = d.temperature_2m_max[i];
@@ -205,7 +222,9 @@ function render() {
         '<div class="row" title="' +
         condition(d.weather_code[i]) +
         '"><span>' +
-        (i ? dateLabel(t) : tr("Today", "ఈరోజు", "आज")) +
+        (i || weather.stale || weather.sample
+          ? dateLabel(t)
+          : tr("Today", "ఈరోజు", "आज")) +
         "</span>" +
         art(d.weather_code[i]) +
         pop(d.precipitation_probability_max[i]) +
@@ -231,6 +250,101 @@ function render() {
         temperature(h.temperature_2m[i]) +
         "</span></div>";
   $("rows").innerHTML = rows;
+}
+function renderRain() {
+  const box = $("rows");
+  if (weather.stale) {
+    box.textContent = savedNotice();
+    return;
+  }
+  const { hours, peak, periods } = forecastTools.rainTimeline(
+    weather.hourly,
+    nowIndex(),
+  );
+  const timeline = document.createElement("div");
+  timeline.className = "rainTimeline";
+  box.replaceChildren(timeline);
+  const heading = document.createElement("strong");
+  heading.textContent = tr("Rain timeline", "వర్ష సూచన", "बारिश का अनुमान");
+  const span = document.createElement("small");
+  span.textContent = weather.sample
+    ? "Demo · " + hours[0].time.slice(0, 10)
+    : tr("Next 24 hours", "రాబోయే 24 గంటలు", "अगले 24 घंटे");
+  heading.append(span);
+  const summary = document.createElement("div");
+  summary.className = "rainSummary";
+  timeline.append(heading, summary);
+  const missing = tr("No data", "డేటా లేదు", "डेटा उपलब्ध नहीं है");
+  if (!peak) {
+    summary.textContent = missing;
+    return;
+  }
+  const when = (h) => dateLabel(h.time) + " " + clock(h.time);
+  const period = ({ first, last }) => {
+    const a = hours[first],
+      b = hours[last];
+    if (first === last) return when(a);
+    return (
+      when(a) +
+      " – " +
+      (a.time.slice(0, 10) === b.time.slice(0, 10) ? clock(b.time) : when(b))
+    );
+  };
+  summary.textContent = periods.length
+    ? tr("Hours ≥50%", "≥50% అవకాశం", "≥50% संभावना") +
+      " · " +
+      periods.map(period).join(", ")
+    : tr("Peak chance", "అత్యధిక అవకాశం", "अधिकतम संभावना") +
+      " · " +
+      pct(peak.chance) +
+      (peak.chance ? " · " + when(peak) : "");
+  const detail = document.createElement("output");
+  detail.className = "rainDetail";
+  const controls = [];
+  function select(h) {
+    controls.forEach((button, i) =>
+      button.setAttribute("aria-pressed", String(hours[i] === h)),
+    );
+    detail.textContent =
+      when(h) +
+      " · " +
+      (h.chance == null
+        ? missing
+        : tr("Rain chance", "వర్ష సూచన", "बारिश की संभावना") +
+          " " +
+          pct(h.chance));
+  }
+  for (let start = 0; start < hours.length; start += 12) {
+    const chart = document.createElement("div");
+    chart.className = "rainChart";
+    const labels = document.createElement("div");
+    labels.className = "rainLabels";
+    labels.setAttribute("aria-hidden", "true");
+    hours.slice(start, start + 12).forEach((h, i) => {
+      const button = document.createElement("button");
+      button.title =
+        when(h) + " · " + (h.chance == null ? missing : pct(h.chance));
+      button.setAttribute("aria-label", button.title);
+      if (h.chance == null) button.textContent = "–";
+      else {
+        const fill = document.createElement("i");
+        fill.style.height = pct(h.chance);
+        if (h.chance >= 50) fill.className = "likely";
+        button.append(fill);
+      }
+      button.onclick = () => select(h);
+      controls.push(button);
+      chart.append(button);
+      if (i % 3 === 0) {
+        const tick = document.createElement("span");
+        tick.textContent = clock(h.time);
+        labels.append(tick);
+      }
+    });
+    timeline.append(chart, labels);
+  }
+  timeline.append(detail);
+  select(peak);
 }
 async function browserForecast(p) {
   const params = new URLSearchParams({
@@ -276,12 +390,19 @@ async function load(p, force = false) {
   } catch {
     if (id !== weatherSeq) return false;
     if (weather) {
-      if (p === place) weather.stale = true;
+      if (
+        !weather.sample &&
+        (coord(p) === coord(place) || expiredForecast(weather))
+      )
+        weather.stale = true;
       render();
+      if (tab === "alerts") showTab(tab);
       toast("Forecast unavailable. Keeping the previous data.");
       return false;
     }
-    weather = await api("sample");
+    const sample = await api("sample");
+    if (id !== weatherSeq) return false;
+    weather = sample;
     place = home;
     render();
     showTab(tab);
@@ -304,9 +425,7 @@ function risk() {
       );
     if (d.temperature_2m_max[i] >= 38)
       labels.push(
-        tr("Heat", "వేడి", "गर्मी") +
-          " " +
-          temperature(d.temperature_2m_max[i]),
+        tr("Heat", "వేడి", "गर्मी") + " " + temperature(d.temperature_2m_max[i]),
       );
     if (d.wind_speed_10m_max[i] >= 40)
       labels.push(
@@ -349,6 +468,11 @@ async function showTab(next) {
     "</h2>";
   if (!weather) return;
   if (tab === "alerts") {
+    if (weather.stale) {
+      box.innerHTML +=
+        '<p style="white-space:pre-line">' + esc(savedNotice()) + "</p>" + imd;
+      return;
+    }
     box.innerHTML +=
       "<p>" +
       tr(
@@ -427,11 +551,7 @@ async function showTab(next) {
           )
           .join("") +
         "</div><p>" +
-        tr(
-          "Highest annual value",
-          "అత్యధిక వార్షిక విలువ",
-          "सबसे अधिक वार्षिक मान",
-        ) +
+        tr("Highest annual value", "అత్యధిక వార్షిక విలువ", "सबसे अधिक वार्षिक मान") +
         " · " +
         years[values.indexOf(max)].year +
         " · " +
@@ -531,14 +651,12 @@ $("place").onclick = () =>
     previous = {};
     load(p);
   });
-$("week").onclick = () => {
-  hourly = false;
-  if (weather) render();
-};
-$("hour").onclick = () => {
-  hourly = true;
-  if (weather) render();
-};
+for (const button of document.querySelectorAll(".switch button"))
+  button.onclick = () => {
+    outlook = button.id;
+    $("rows").scrollTop = 0;
+    if (weather) render();
+  };
 $("units").onclick = () => {
   localStorage.unit = unit = unit === "C" ? "F" : "C";
   translate();

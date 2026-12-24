@@ -311,6 +311,25 @@ samples = [(label, s) for label, line in EXAMPLES.items() for s in line.split("|
 vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5))
 vectors = vec.fit_transform([s for _, s in samples])
 CITIES = {
+    "చెన్నై": "Chennai",
+    "चेन्नई": "Chennai",
+    "విజయవాడ": "Vijayawada",
+    "विजयवाड़ा": "Vijayawada",
+    "విశాఖపట్నం": "Visakhapatnam",
+    "వైజాగ్": "Visakhapatnam",
+    "विशाखापट्टनम": "Visakhapatnam",
+    "వరంగల్": "Warangal",
+    "वरंगल": "Warangal",
+    "పుణె": "Pune",
+    "పూణే": "Pune",
+    "पुणे": "Pune",
+    "కోల్‌కతా": "Kolkata",
+    "कोलकाता": "Kolkata",
+    "బెంగళూర్": "Bengaluru",
+    "बैंगलोर": "Bengaluru",
+    "దుండిగల్": "Dundigal",
+    "సికింద్రాబాద్": "Secunderabad",
+    "सिकंदराबाद": "Secunderabad",
     "హైదరాబాద్": "Hyderabad",
     "हैदराबाद": "Hyderabad",
     "दिल्ली": "Delhi",
@@ -330,8 +349,12 @@ for name in "Hyderabad Mumbai Chennai Delhi Kolkata Bengaluru Pune Jaipur Kochi 
     CITIES[name.lower().replace("_", " ")] = name.replace("_", " ")
 
 
-def parse(text):
-    q = text.strip().lower()
+NUMBER_WORDS = (
+    "zero one two three four five six seven eight nine ten eleven twelve".split()
+)
+
+
+def find_city(q):
     city = next(
         (
             CITIES[n]
@@ -340,18 +363,31 @@ def parse(text):
         ),
         None,
     )
-    if not city:
-        m = re.search(
-            r"\b(?:in|at|for|of)\s+(?!sun|night|playing|going|outside|sports|jogging|picnic|travel|clouds|sunshine|showers|wind|humidity|precipitation|snow|day|tonight|tomorrow|today)([a-z]+(?: [a-z]+)?)",
-            q,
-        )
-        if m:
-            words = re.split(
-                r"\b(?:on|in|this|today|tomorrow|yesterday|next|now|the|a|an|rain|outdoor|outdoors|walking|me|cricket|a\.m|weekend|morning|tonight|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|running|my|our|temperature|weather|sunrise|sunset|this|afternoon)\b",
-                m[1],
-            )[0].strip()
-            if len(words) > 2:
-                city = words.title()
+    if city:
+        return city
+    # Do not turn a time or activity into a place, or consume "at" in "Ooty at 5".
+    stop = set(
+        "on in at for of by this today tomorrow yesterday next now the a an rain outdoor "
+        "outdoors walking me cricket weekend morning tonight evening monday tuesday wednesday "
+        "thursday friday saturday sunday running my our temperature weather sunrise sunset "
+        "afternoon noon midnight midday night sun playing going outside sports jogging picnic "
+        "travel clouds sunshine showers wind humidity precipitation snow day days hour hours "
+        "forecast air quality aqi later around about".split()
+    ).union(NUMBER_WORDS)
+    for m in re.finditer(r"\b(?:in|at|for|of)\s+(?=([a-z]+(?: [a-z]+)?))", q):
+        words = []
+        for word in m[1].split():
+            if word in stop:
+                break
+            words.append(word)
+        if len(" ".join(words)) > 2:
+            return " ".join(words).title()
+    return None
+
+
+def parse(text):
+    q = text.strip().lower()
+    city = find_city(q)
     scores = (vectors @ vec.transform([q]).T).toarray().ravel()
     intent = samples[scores.argmax()][0] if scores.max() > 0.46 else "unknown"
     for label in (
@@ -392,9 +428,24 @@ def parse(text):
         ),
         None,
     )
+    # Indic vowel signs are not word characters in Python's regex engine.
+    m = next(
+        (
+            match
+            for match in re.finditer(
+                r"(?<!\w)(\d{1,2})(?::([0-5]\d))?(?:\s*(am|pm|గంటలకు|గంటలకి|बजे))?(?=$|[\s.,?!।])",
+                q,
+            )
+            if match[2] or match[3]
+        ),
+        None,
+    )
     hour = None
-    m = re.search(r"\b(\d{1,2})(?::(\d\d))?\s*(am|pm|గంటలకు|बजे)?\b", q)
-    if m and (m[2] or m[3]) and int(m[1]) < 24:
+    if re.search(r"\b(noon|midday)\b", q):
+        hour = 12
+    elif re.search(r"\bmidnight\b", q):
+        hour = 0
+    elif m and int(m[1]) < 24:
         hour = int(m[1])
         if m[3] in ("am", "pm"):
             hour = hour % 12 + (12 if m[3] == "pm" else 0)
@@ -413,9 +464,40 @@ def parse(text):
         ),
         None,
     )
+    offset = window = None
+    relative = re.search(
+        r"\b(in|after|next|within)\s+(\d+|a|an|"
+        + "|".join(NUMBER_WORDS)
+        + r")\s+(days?|hours?|hrs?)\b",
+        q,
+    )
+    if relative:
+        word = relative[2]
+        n = (
+            int(word)
+            if word.isdecimal()
+            else NUMBER_WORDS.index(word)
+            if word in NUMBER_WORDS
+            else 1
+        )
+        if relative[3].startswith("day"):
+            if relative[1] in ("in", "after"):
+                day = n
+            elif n == 1:
+                day = 1
+        elif relative[1] in ("in", "after"):
+            offset = n
+        else:
+            window = n
+    from_now = re.search(r"\b(\d+) (days?|hours?) from (?:now|today)\b", q)
+    if from_now:
+        if from_now[2].startswith("day"):
+            day = int(from_now[1])
+        else:
+            offset = int(from_now[1])
     if (
         re.search(
-            r"yesterday|last (week|month)|next week|\d+ days? from|20\d\d|గత వారం|पिछले महीने",
+            r"yesterday|last (week|month)|next week|\d+ days? from (?!now|today)|20\d\d|గత వారం|पिछले महीने",
             q,
         )
         and intent != "climate"
@@ -427,6 +509,8 @@ def parse(text):
         or weekday is not None
         or hour is not None
         or period is not None
+        or offset is not None
+        or window is not None
     ):
         intent = "general"
     if re.fullmatch(r"(hi|hey|hello|help|నమస్కారం|नमस्ते)[ !?.]*", q):
@@ -437,17 +521,33 @@ def parse(text):
         intent = "plan"
     if re.search(r"\b(hourly|hour by hour)\b", q) and intent != "range":
         intent = "hourly"
-    if hour is not None and hour < 12 and period in (1, 2, 3) and m[3] != "am":
+    if hour is not None and 0 < hour < 12 and period in (1, 2, 3) and m[3] != "am":
         hour += 12
+    if (
+        re.search(r"\baqi\b|air quality|pm2\.5|pm10|గాలి నాణ్యత|वायु गुणवत्ता", q)
+        and intent != "range"
+    ):
+        intent = "air"
+    if (
+        (day is not None and day > 6)
+        or (offset is not None and offset >= 168)
+        or (window is not None and not 1 <= window <= 168)
+    ):
+        intent = "range"
     return dict(
         intent=intent,
         city=city,
         day=day,
         weekday=weekday,
         hour=hour,
+        offset=offset,
+        window=window,
         period=period,
         follow=bool(
-            re.search(r"^(and |at |what about|how about|tomorrow|రేపు|कल|on )", q)
+            re.search(
+                r"^(and |at |what about|how about|tomorrow|రేపు|कल|on |और |మరి )", q
+            )
+            or (hour is not None and intent == "general" and not city)
         ),
         weekend="weekend" in q,
         current=bool(re.search(r"\b(now|currently)\b|ఇప్పుడు|अभी", q)),

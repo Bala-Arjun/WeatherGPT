@@ -6,12 +6,18 @@
 
 | Where to go | What to try |
 |---|---|
+| Forecast → Rain | Select any of the next 24 hourly bars to see the local day, time and precipitation chance. Dark blue marks hours at or above 50%. A dash means data is missing. |
+| Assistant | Ask “Will it rain on Friday?” followed by “What about 5 pm?” Try “Weather in 3 days”, “Rain in the next 3 hours” and “AQI tomorrow”. |
 | Explore → Map | Pan and zoom. Switch between temperature, rain probability and US AQI. Select a marker or any map point and use it for your forecast. |
 | Explore → Compare | Compare your location and up to three other places across seven local forecast days. |
 | Explore → Route | Choose two cities, adjust departure time and check the driving route. Select a stop to focus the map. |
 | Explore → Air quality | Check modeled US AQI, PM2.5 and PM10, then select one of the 24 hourly bars. The AQI badge opens the same view. |
 | Insights → ML insights | Inspect results for Hyderabad, Chennai, Bengaluru, Mumbai and Delhi. Select a model for its ROC curve, confusion matrix and monthly rain-day counts. |
 | Appearance | Toggle the sun or moon to save a theme. The current weather card uses local day/night and weather conditions. Motion follows the device's reduced-motion preference. |
+
+The rain timeline starts with the current forecast hour. The highlighted intervals show the first and last hourly readings that reach the threshold. Actual rain may start or stop between readings, and even high chances are uncertain. If a refresh fails, the chat shows the saved forecast's timestamp and the timeline waits for fresh data.
+
+AQI questions use hourly CAMS data directly for today and tomorrow. Ask for a specific hour or a whole day to see the range and peak time. These answers run locally without using Gemini.
 
 The driving planner uses OSRM road segment durations to space 3–7 readings by travel time. It matches each estimated arrival to the forecast hour in UTC and displays times in the viewer's time zone. Traffic, breaks and delays are excluded. The public routing service is intended for small demonstrations.
 

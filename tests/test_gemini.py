@@ -78,6 +78,17 @@ class IntegrationTests(unittest.TestCase):
         self.assertNotIn("latitude", facts)
         self.assertNotIn(self.key, args["json"]["input"])
 
+    def test_resolved_time_context(self):
+        facts = gemini.context(dict(self.body, day=3, hour=17), self.data)
+        self.assertEqual(facts["requested_date"], self.data["daily"]["time"][3])
+        self.assertEqual(facts["requested_hour"], 17)
+        self.assertIn(
+            facts["requested_date"] + "T17:00", [row[0] for row in facts["hourly"]]
+        )
+        facts = gemini.context(dict(self.body, window=48), self.data)
+        self.assertEqual(facts["window_hours"], 48)
+        self.assertEqual(len(facts["hourly"]), 48)
+
     @patch("gemini.requests.post")
     def test_fallback(self, post):
         for status in [400, 401, 403, 404, 429, 500, 200]:

@@ -8,12 +8,10 @@ async function answer(q) {
   const d = weather.daily,
     h = weather.hourly,
     c = weather.current;
-  let day = q.day ?? 0;
+  const day = q.day ?? 0;
   const startDay = localDate(d.time[0]).getDay();
-  if (q.weekday != null) day = (q.weekday + 8 - startDay) % 7;
   const date = (i) =>
     dateLabel(d.time[i], { weekday: "short", day: "numeric", month: "short" });
-  const title = place.name + " · " + date(day) + "\n";
   const rain = tr("Rain chance", "వర్ష సూచన", "बारिश की संभावना");
   const wind = tr("Wind", "గాలి", "हवा");
   const humidity = tr("Humidity", "తేమ", "नमी");
@@ -35,6 +33,7 @@ async function answer(q) {
     "आज से सात दिनों का पूर्वानुमान उपलब्ध है।",
   );
   if (q.intent === "range") return range;
+  const title = place.name + " · " + date(day) + "\n";
   if (q.intent === "hello")
     return tr(
       "Hi! I can check the weather in " +
@@ -115,7 +114,7 @@ async function answer(q) {
         .filter(Boolean)
         .join("\n")
     );
-  if (q.current && !day && q.intent === "rain")
+  if (q.current && !day && q.hour == null && !q.window && q.intent === "rain")
     return (
       title +
       clock(c.time) +
@@ -126,23 +125,8 @@ async function answer(q) {
       " " +
       pct(h.precipitation_probability[nowIndex()])
     );
-  const specific = q.hour != null || q.period != null;
-  const slots = h.time
-    .map((t, i) => i)
-    .filter((i) => {
-      let n = i % 24,
-        idx = Math.floor(i / 24);
-      if (
-        i < nowIndex() ||
-        (idx !== day && !(q.intent === "plan" && q.weekend))
-      )
-        return false;
-      if (q.weekend && ![0, 6].includes((startDay + idx) % 7)) return false;
-      if (q.hour != null) return n === q.hour;
-      if (q.period != null)
-        return n >= [6, 12, 17, 20][q.period] && n < [12, 17, 20, 24][q.period];
-      return true;
-    });
+  const specific = q.hour != null || q.period != null || q.window != null;
+  const slots = forecastTools.matchingHours(q, h.time, c.time);
   if (!slots.length)
     return (
       title +
@@ -152,8 +136,12 @@ async function answer(q) {
         "बाद का समय चुनें।",
       )
     );
+  const slotTime = (i) =>
+    (q.window && h.time[i].slice(0, 10) !== q.date
+      ? dateLabel(h.time[i]) + " "
+      : "") + clock(h.time[i]);
   const details = (i) =>
-    clock(h.time[i]) +
+    slotTime(i) +
     " · " +
     condition(h.weather_code[i], h.is_day[i]) +
     " · " +
@@ -222,7 +210,10 @@ async function answer(q) {
       ) +
       " · " +
       pct(p) +
-      (p ? " · " + clock(h.time[best]) : "") +
+      (p ? " · " + slotTime(best) : "") +
+      (q.window
+        ? "\n" + slotTime(slots[0]) + " – " + slotTime(slots.at(-1))
+        : "") +
       "\n" +
       (p >= 50
         ? tr(
@@ -271,8 +262,8 @@ async function answer(q) {
       title +
       label +
       " · " +
-      clock(h.time[slots[0]]) +
-      (slots.length > 1 ? " – " + clock(h.time[slots.at(-1)]) : "") +
+      slotTime(slots[0]) +
+      (slots.length > 1 ? " – " + slotTime(slots.at(-1)) : "") +
       "\n" +
       a +
       (a === b ? "" : " – " + b) +
@@ -283,13 +274,13 @@ async function answer(q) {
   if (lang === "en") {
     const intro =
       day === 0
-        ? "It’s " +
+        ? (weather.sample ? "The demo shows " : "It’s ") +
           condition(c.weather_code, c.is_day).toLowerCase() +
           " and " +
           temperature(c.temperature_2m) +
           " in " +
           place.name +
-          " right now. It feels like " +
+          (weather.sample ? ". Feels like " : " right now. It feels like ") +
           temperature(c.apparent_temperature) +
           "."
         : "Expect " +
@@ -330,6 +321,70 @@ async function answer(q) {
     " ≤ " +
     Math.round(d.wind_speed_10m_max[day]) +
     " km/h"
+  );
+}
+function airAnswer(q, data) {
+  const { current: air, hourly: h } = data;
+  const credit = "\nCAMS / Open-Meteo";
+  const limit = tr(
+    "Hourly US AQI is available for today and tomorrow only.",
+    "గంటల వారీ US AQI ఈరోజు, రేపు మాత్రమే అందుబాటులో ఉంది.",
+    "प्रति घंटे US AQI केवल आज और कल के लिए उपलब्ध है।",
+  );
+  if (
+    q.weekend ||
+    q.day > 1 ||
+    (q.window &&
+      q.window >
+        h.time.filter((t) => t.slice(0, 13) >= air.time.slice(0, 13)).length)
+  )
+    return limit;
+  if (q.day == null && !q.window && q.hour == null && q.period == null)
+    return (
+      place.name +
+      " · " +
+      tr("Current air quality", "ప్రస్తుత గాలి నాణ్యత", "वर्तमान वायु गुणवत्ता") +
+      " · " +
+      clock(air.time) +
+      "\nUS AQI " +
+      air.us_aqi +
+      " · " +
+      forecastTools.airBand(air.us_aqi).label +
+      "\nPM2.5 " +
+      (air.pm2_5 ?? "—") +
+      " µg/m³ · PM10 " +
+      (air.pm10 ?? "—") +
+      " µg/m³" +
+      credit
+    );
+  const slots = forecastTools.matchingHours(q, h.time, air.time);
+  const valid = slots.filter((i) => forecastTools.airBand(h.us_aqi[i]));
+  if (!valid.length) return unavailable();
+  const low = Math.min(...valid.map((i) => h.us_aqi[i]));
+  const peak = valid.reduce((a, b) => (h.us_aqi[b] > h.us_aqi[a] ? b : a));
+  const high = h.us_aqi[peak];
+  const when = (i) =>
+    dateLabel(h.time[i], { weekday: "short", day: "numeric", month: "short" }) +
+    " · " +
+    clock(h.time[i]);
+  return (
+    place.name +
+    " · " +
+    tr("Air quality forecast", "గాలి నాణ్యత అంచనా", "वायु गुणवत्ता पूर्वानुमान") +
+    "\nUS AQI " +
+    (low === high ? low : low + " – " + high) +
+    "\n" +
+    (slots.length > 1 ? tr("Peak", "అత్యధికం", "अधिकतम") + " · " : "") +
+    when(peak) +
+    (valid.length < slots.length
+      ? "\n" +
+        tr(
+          "Some hours unavailable",
+          "కొన్ని గంటల డేటా లేదు",
+          "कुछ घंटों का डेटा उपलब्ध नहीं है",
+        )
+      : "") +
+    credit
   );
 }
 let localOnly = localStorage.localOnly === "yes";
@@ -374,11 +429,14 @@ function labelAnswer(el, source) {
   el.append(note);
 }
 async function consultGemini(text, analysis, q) {
-  if (localOnly || weather.sample || weather.stale) return { source: "local" };
-  const day =
-    q.weekday == null
-      ? q.day
-      : (q.weekday + 8 - localDate(weather.daily.time[0]).getDay()) % 7;
+  if (
+    localOnly ||
+    weather.sample ||
+    weather.stale ||
+    q.intent === "air" ||
+    q.intent === "range"
+  )
+    return { source: "local" };
   const history = session.messages
     .slice(-4)
     .map((m) => ({ role: m.role, text: m.text.slice(0, 500) }));
@@ -388,7 +446,9 @@ async function consultGemini(text, analysis, q) {
     body: JSON.stringify({
       text,
       analysis: analysis.slice(0, 2500),
-      day,
+      day: q.day,
+      hour: q.hour,
+      window: q.window,
       lang,
       unit,
       history,
@@ -414,7 +474,7 @@ function reset(s = { id: Date.now(), messages: [] }) {
   session = s;
   pending = false;
   $("send").disabled = false;
-  previous = {};
+  previous = s.context || {};
   $("thread").replaceChildren();
   $("intro").hidden = !!s.messages.length;
   s.messages.forEach((m) => bubble(m.role, m.text, m.source));
@@ -437,60 +497,35 @@ async function ask(text) {
   let response,
     source = "Local";
   try {
-    const q = await api("parse", {
+    const parsed = await api("parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
     });
     if (id !== generation) return;
-    if (q.city && q.city.toLowerCase() !== place.name.toLowerCase()) {
+    const { city } = parsed;
+    if (city && city.toLowerCase() !== place.name.toLowerCase()) {
       const cities =
-        q.city === "MLRIT"
+        city === "MLRIT"
           ? [{ name: "MLRIT · Dundigal", lat: 17.59, lon: 78.44 }]
-          : q.city === "Hyderabad"
+          : city === "Hyderabad"
             ? [home]
-            : await api("places?q=" + encodeURIComponent(q.city));
+            : await api("places?q=" + encodeURIComponent(city));
       if (id !== generation) return;
       if (!cities.length || !(await load(cities[0]))) throw Error();
     }
     if (id !== generation) return;
-    if (
-      q.follow &&
-      q.intent === "general" &&
-      ["wind", "humidity", "uv", "sun", "plan", "rain"].includes(
-        previous.intent,
-      ) &&
-      !/weather|temperature|మౌసమ్|मौसम|వాతావరణం|ఉష్ణోగ్రత|तापमान/i.test(text)
-    )
-      q.intent = previous.intent;
-    if (q.day == null && q.weekday == null && q.follow) q.day = previous.day;
-    if (/\baqi\b|air quality|pm2\.5|pm10|గాలి నాణ్యత|वायु गुणवत्ता/i.test(text))
-      q.intent = "air";
-    previous = q;
+    if (expiredForecast(weather)) await load(place, true);
+    if (id !== generation) return;
+    const q = forecastTools.resolveQuery(parsed, previous, text, weather);
+    previous = session.context = { intent: q.intent, date: q.date };
     const selected = place;
-    if (q.intent === "air") {
+    if (weather.stale) {
+      response = savedNotice();
+    } else if (q.intent === "air") {
       await refreshAir(selected);
       if (!airData || selected !== place) throw Error();
-      const air = airData.current;
-      response =
-        place.name +
-        " · " +
-        tr(
-          "Current air quality",
-          "ప్రస్తుత గాలి నాణ్యత",
-          "वर्तमान वायु गुणवत्ता",
-        ) +
-        " · " +
-        clock(air.time) +
-        "\nUS AQI " +
-        air.us_aqi +
-        " · " +
-        forecastTools.airBand(air.us_aqi).label +
-        "\nPM2.5 " +
-        (air.pm2_5 ?? "—") +
-        " µg/m³ · PM10 " +
-        (air.pm10 ?? "—") +
-        " µg/m³\nCAMS / Open-Meteo";
+      response = airAnswer(q, airData);
     } else
       response =
         (weather.sample
@@ -517,7 +552,7 @@ async function ask(text) {
       }
     }
   } catch {
-    response = unavailable();
+    response = weather.stale ? savedNotice() : unavailable();
   }
   if (id !== generation) return;
   out.textContent = response;
@@ -544,9 +579,7 @@ $("history").onclick = () => {
   const el = modal($("histText").textContent);
   if (!historyList.length)
     el.innerHTML =
-      "<p>" +
-      tr("No saved chats yet.", "చాట్ చరిత్ర లేదు.", "कोई चैट नहीं।") +
-      "</p>";
+      "<p>" + tr("No saved chats yet.", "చాట్ చరిత్ర లేదు.", "कोई चैट नहीं।") + "</p>";
   historyList.forEach((s) =>
     addButton(el, s.messages[0].text.slice(0, 80), () => {
       reset(s);
@@ -554,16 +587,12 @@ $("history").onclick = () => {
     }),
   );
   if (historyList.length)
-    addButton(
-      el,
-      tr("Clear history", "చరిత్ర తొలగించండి", "इतिहास हटाएं"),
-      () => {
-        historyList = [];
-        localStorage.removeItem("chats");
-        reset();
-        $("modal").close();
-      },
-    );
+    addButton(el, tr("Clear history", "చరిత్ర తొలగించండి", "इतिहास हटाएं"), () => {
+      historyList = [];
+      localStorage.removeItem("chats");
+      reset();
+      $("modal").close();
+    });
 };
 let listening;
 $("mic").onclick = () => {
@@ -601,3 +630,7 @@ load(place);
 setInterval(() => {
   if (!document.hidden && !pending) load(place);
 }, 600000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !pending && weather && expiredForecast(weather))
+    load(place, true);
+});

@@ -44,6 +44,41 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(app.parse("what about tomorrow?")["follow"], True)
         self.assertEqual(app.parse("weather next week")["intent"], "range")
 
+    def test_indic_places_and_times(self):
+        for text in [
+            "రేపు చెన్నైలో సాయంత్రం 5 గంటలకు వర్షం పడుతుందా?",
+            "कल चेन्नई में शाम ५ बजे बारिश होगी।",
+        ]:
+            with self.subTest(text=text):
+                q = app.parse(text)
+                self.assertEqual(
+                    (q["city"], q["hour"], q["day"], q["intent"]),
+                    ("Chennai", 17, 1, "rain"),
+                )
+        self.assertEqual(app.parse("ఉదయం ౫ గంటలకు")["hour"], 5)
+
+    def test_location_boundaries(self):
+        self.assertIsNone(app.parse("Weather at noon tomorrow")["city"])
+        self.assertEqual(app.parse("Weather at noon tomorrow")["hour"], 12)
+        self.assertEqual(app.parse("Weather in Ooty at 5 pm")["city"], "Ooty")
+        self.assertEqual(app.parse("Weather at midnight in Ooty")["city"], "Ooty")
+
+    def test_relative_time_and_bounds(self):
+        self.assertEqual(app.parse("Weather in 3 days")["day"], 3)
+        self.assertEqual(app.parse("Weather in three days")["day"], 3)
+        self.assertEqual(app.parse("Weather 3 days from now")["day"], 3)
+        self.assertEqual(app.parse("Weather in 3 days at 5 pm")["hour"], 17)
+        self.assertEqual(app.parse("Rain in an hour?")["offset"], 1)
+        self.assertEqual(app.parse("Rain in the next 3 hours?")["window"], 3)
+        self.assertEqual(app.parse("Weather in 7 days")["intent"], "range")
+        self.assertEqual(app.parse("Rain in the next 200 hours?")["intent"], "range")
+
+    def test_air_quality_dates(self):
+        for text in ["AQI tomorrow", "రేపు గాలి నాణ్యత", "कल वायु गुणवत्ता"]:
+            result = app.parse(text)
+            self.assertEqual((result["intent"], result["day"]), ("air", 1))
+        self.assertEqual(app.parse("AQI yesterday")["intent"], "range")
+
     def test_invalid_input(self):
         self.assertEqual(
             self.client.get("/api/weather?lat=100&lon=20").status_code, 400

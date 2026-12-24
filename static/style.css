@@ -465,9 +465,80 @@ aside {
   min-height: 0;
 }
 .switch {
-  gap: 20px;
+  gap: clamp(10px, 1.4vw, 20px);
   border-bottom: 1px solid var(--line);
   margin-bottom: 6px;
+}
+.rainTimeline {
+  padding: 10px 3px;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rainTimeline strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.rainTimeline small,
+.rainLabels {
+  color: var(--secondary);
+  font-weight: 600;
+}
+.rainSummary {
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.rainChart,
+.rainLabels {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.rainChart {
+  min-height: 48px;
+  flex: 1;
+}
+.rainChart button {
+  display: flex;
+  padding: 0 3px;
+  align-items: end;
+  justify-content: center;
+  background: linear-gradient(
+    to right,
+    transparent 3px,
+    var(--soft) 3px calc(100% - 3px),
+    transparent calc(100% - 3px)
+  );
+}
+.rainChart i {
+  width: 100%;
+  background: #70bcff;
+  border-radius: 5px 5px 2px 2px;
+  min-height: 2px;
+}
+.rainChart .likely {
+  background: var(--accent);
+}
+.rainChart button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+.rainLabels span {
+  grid-column: span 3;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.rainDetail {
+  text-align: center;
+  border-radius: 10px;
+  padding: 10px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--soft);
 }
 .switch button {
   padding: 7px 0 13px;
