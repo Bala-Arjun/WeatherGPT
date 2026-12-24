@@ -1,0 +1,83 @@
+# WeatherGPT
+
+A CSE mini-project inspired by [SIH26068](https://www.sih.gov.in/sih2026PS). WeatherGPT answers local weather questions in English, Telugu and Hindi, helps compare outdoor time slots, and shows annual temperature and rainfall summaries. The app runs on a laptop and adapts to phone-sized screens.
+
+## Deploy on Render
+
+Connect this GitHub repository to Render and use the included Blueprint, `render.yaml`. It creates a free Python web service with Gunicorn and a health endpoint at `/healthz`. The service runs with the local assistant until you set `GEMINI_API_KEY` in Render's Environment settings. Keep the key out of Git. The hosted app limits requests in memory and falls back to local answers when it reaches the model request limit. Counters reset on process restart. Configure provider-side quotas if needed.
+
+## Start on Windows
+
+On the original laptop, double-click **Start WeatherGPT.cmd**. Keep the server running while using the app. Open [WeatherGPT](http://127.0.0.1:5050/) if the browser doesn't open automatically. Use Ctrl+C in the server window to stop it. The launcher can also open an already running instance.
+
+On another computer, extract the ZIP first. Use Python 3.14, the version used for testing. Open PowerShell in the project folder and run these commands.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe launch.py
+```
+
+For development, run `python app.py` with the dependencies installed. No JS build, account, paid model or API key is required. This local Flask development server binds to loopback only. For a phone demo, use browser device emulation. Hosting for other devices would require a separate deployment.
+
+## Enable Gemini
+
+1. Create a key in [Google AI Studio](https://aistudio.google.com/api-keys). To avoid paid usage, use a free-tier project and check its rate limits.
+2. Open `.env` next to `app.py` in a text editor. When using the ZIP, copy `.env.example` to `.env` first. Set the line to `GEMINI_API_KEY=your_actual_key`, replacing the example value. Save as plain text. Keep the key private.
+3. Ask a new question. The app reads the file on each request. If the system environment has a nonempty GEMINI_API_KEY, it takes precedence. The assistant settings button shows the configured mode. The label under an answer identifies the actual source. Select Local in settings to keep future questions on-device.
+
+When Gemini is enabled, the Flask backend sends the question, up to four earlier messages from that chat, place name, forecast and local analysis to Google. Avoid private information in chats. The application requests stateless processing with store disabled. [Google's terms](https://ai.google.dev/gemini-api/terms) still apply. The model is Gemini 3.5 Flash-Lite. Missing credentials, quota limits, errors or offline data leave the local assistant available.
+
+## Two-minute demo
+
+1. Open Hyderabad. Switch between daily and hourly forecasts, then change °C to °F and back.
+2. Ask **Will it rain today?** Follow up with **What about tomorrow?** Explain why the two probabilities refer to different events.
+3. Ask **Best time to play cricket tomorrow?** The app compares daytime slots using rain probability, wind, UV and distance from 24°C. It skips thunderstorms, high winds, heat and high rain probability. These thresholds are project choices.
+4. Select Telugu and ask **రేపు హైదరాబాద్‌లో వర్షం పడుతుందా?** Switch to Hindi and ask **कल मौसम कैसा रहेगा?** The language menu sets the reply language and speech recognizer. Tap the mic in a supported browser, review the transcript, then send.
+5. Open **Climate**, switch to precipitation, and identify the wettest year. In **Alerts**, show the Hyderabad model and the link to IMD.
+6. Search for Chennai using the city selector or type **Weather in Chennai tomorrow at 5 pm**. The Hyderabad model is hidden outside its region. Choose **MLRIT · Dundigal** for an approximate local forecast.
+
+## How it works
+
+| Component | Responsibility |
+|---|---|
+| app.py | Flask routes, weather providers, bounded in-memory cache, multilingual intent recognition |
+| gemini.py | Server-side Gemini client, private key loading and forecast context |
+| train.py | Data retrieval, feature extraction, random forest training, evaluation |
+| static/app.js | Location, language, dashboard, charts, forecast indicators |
+| static/chat.js | Conversation context, time selection, outdoor ranking, voice input and local history |
+| static/art.js | Original SVG weather illustrations and icons |
+| data/hyderabad.json | Daily ERA5 data for Hyderabad from 2010 through 2025 |
+| data/sample.json | Dated Hyderabad snapshot for a clearly marked offline demo |
+
+The parser uses character-level TF-IDF similarity against short multilingual examples and explicit keyword, date, time and location patterns. The browser prepares a local response and optionally requests a Gemini answer grounded in the cached forecast. One location is active at a time. Complex questions, unusual city names and ambiguous dates can be misunderstood. Use the city picker to disambiguate. Forecast times are local to the selected place.
+
+The backend caches forecasts for ten minutes, with a manual refresh in the footer. Geocoding and historical results are cached for a day. The app uses Open-Meteo's default weather model selection. It doesn't run GFS or WRF itself. Climate shows the last ten complete calendar years. Annual temperature is the mean of daily high/low midpoints, an approximation. Precipitation is the sum of daily amounts.
+
+## Rain model and evaluation
+
+The experiment predicts whether tomorrow's precipitation in Hyderabad reaches 1 mm. Inputs are month encoded as sine and cosine, today's high and low, precipitation, peak wind speed, and trailing three-day and seven-day precipitation totals. Each training row uses only dates before its target. The first week supplies lagged features. The model is fitted in memory on first local use with a fixed random seed.
+
+| Measure | Result |
+|---|---|
+| Training target years | 2010–2022 |
+| Test target years | 2023–2025 |
+| Held-out days | 1,096 |
+| Random forest Brier score | 0.101 |
+| Monthly frequency baseline Brier score | 0.151 |
+| ROC AUC | 0.924 |
+
+The Brier score averages the squared difference between the predicted probability and the observed binary outcome. Lower is better. The baseline is the historical rain frequency for the month of the feature day, computed from training years. The test is retrospective on reanalysis data. Live inputs include estimates for the rest of today, and the live model has not been prospectively validated. The app displays the experiment near Hyderabad only. The provider's peak hourly precipitation probability and the model's daily ≥1 mm probability answer different questions.
+
+Run `python -m unittest discover -s tests -v` to check the parser, API validation, cache, forecast shape, fallback and holdout performance offline. Run `python train.py` to download the archive again, recompute metrics and replace the bundled training data. Restart the server after retraining.
+
+## Limits and privacy
+
+- The Alerts page checks forecast-based thresholds. It is not an official warning feed or a safety service. For Indian warnings use the [India Meteorological Department](https://mausam.imd.gov.in/). The app does not send emergency notifications.
+- Live data and location search require internet. If the initial forecast request fails, the saved demo shows Hyderabad with its original date. No current readings can be inferred from it.
+- Location and chat history are stored in this browser. Clear chats from History. Place searches and coordinates go to Open-Meteo. Voice input depends on browser support, microphone permission and possibly the browser vendor's online recognition service. Typed chat works independently.
+- The app is intended for classroom demonstrations. Public visitors can use the hosted assistant. The app doesn't implement user accounts, distributed ingestion, native mobile installation or aviation and marine briefings.
+
+## Data and attribution
+
+Weather and geocoding from [Open-Meteo](https://open-meteo.com/) using its [forecast API](https://open-meteo.com/en/docs), [historical API](https://open-meteo.com/en/docs/historical-weather-api) and [geocoding API](https://open-meteo.com/en/docs/geocoding-api). The bundled data are extracted and reformatted from Open-Meteo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Historical inputs include Copernicus Climate Change Service ERA5 reanalysis via Open-Meteo. Place names use GeoNames via Open-Meteo. Manrope is bundled under the SIL Open Font License in static/OFL.txt.

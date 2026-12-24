@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e7f4ff" />
+    <title>WeatherGPT · Weather assistant</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="art.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="chat.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="logo.svg" width="45" alt="" />Weather<span>GPT</span>
+      </div>
+      <nav>
+        <button data-tab="assistant" class="active">
+          <i data-i="spark"></i><span id="assistText">Assistant</span></button
+        ><button data-tab="climate">
+          <i data-i="chart"></i><span id="climText">Climate</span></button
+        ><button data-tab="alerts">
+          <i data-i="bell"></i><span id="alertText">Alerts</span>
+        </button>
+      </nav>
+      <div class="prefs">
+        <label
+          ><i data-i="globe"></i
+          ><select id="lang" aria-label="Language">
+            <option value="en">English</option>
+            <option value="te">తెలుగు</option>
+            <option value="hi">हिन्दी</option></select
+          ><i data-i="down"></i></label
+        ><button id="units" aria-label="Change temperature unit">°C</button>
+      </div>
+    </header>
+    <main>
+      <section class="panel main">
+        <div id="assistant">
+          <div class="toolbar">
+            <button id="history">
+              <i data-i="history"></i><span id="histText">History</span></button
+            ><button id="engine" title="Assistant settings" aria-label="Assistant settings">Local</button><button id="reset">
+              <i data-i="plus"></i><span id="newText">New chat</span>
+            </button>
+          </div>
+          <div id="thread" role="log" aria-live="polite"></div>
+          <div id="intro">
+            <div id="hero"></div>
+            <h1 id="heading">What’s the weather like?</h1>
+            <p id="subtitle">
+              Ask about forecasts, rain chances, or the best time to go out.
+            </p>
+            <div id="suggestions"></div>
+          </div>
+          <form id="chat">
+            <input
+              id="query"
+              autocomplete="off"
+              maxlength="500"
+              placeholder="Ask WeatherGPT anything…"
+              required
+              aria-label="Ask WeatherGPT"
+            />
+            <button
+              type="button"
+              id="mic"
+              title="Voice input"
+              aria-label="Voice input"
+            >
+              <i data-i="mic"></i></button
+            ><button id="send" aria-label="Send"><i data-i="up"></i></button>
+          </form>
+        </div>
+        <div id="detail" hidden></div>
+      </section>
+      <aside>
+        <section id="now">
+          <button id="place">
+            <i data-i="pin"></i><span id="city">Hyderabad</span
+            ><i data-i="down"></i>
+          </button>
+          <div id="conditions" aria-live="polite">Loading forecast…</div>
+        </section>
+        <section class="panel outlook">
+          <div class="switch">
+            <button id="week" class="on">7-day forecast</button
+            ><button id="hour">Hourly</button>
+          </div>
+          <div id="rows"></div>
+        </section>
+      </aside>
+    </main>
+    <footer>
+      <span id="stamp"></span
+      ><span
+        >Weather data by
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener"
+          >Open-Meteo ↗</a
+        ></span
+      >
+    </footer>
+    <dialog id="modal">
+      <div class="toolbar">
+        <h2 id="modalTitle"></h2>
+        <button id="close" aria-label="Close"><i data-i="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

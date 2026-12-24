@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 370" preserveAspectRatio="none">
+<defs>
+<linearGradient id="sky" x2=".35" y2="1"><stop stop-color="#1071ed"/><stop offset=".52" stop-color="#469ffa"/><stop offset=".9" stop-color="#b9ebff"/></linearGradient>
+<linearGradient id="haze" x2="0" y2="1"><stop stop-color="#95cfff"/><stop offset="1" stop-color="#457ed8"/></linearGradient>
+<linearGradient id="base" x2="0" y2="1"><stop stop-color="#1f68c6"/><stop offset="1" stop-color="#195cb5"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#0860cd" stop-opacity=".48"/><stop offset=".9" stop-color="#0065df" stop-opacity="0"/></linearGradient>
+<filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".063 .1" numOctaves="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="11"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h600v370H0z"/>
+<g fill="white" filter="url(#soft)" opacity=".56"><path d="M640 102Q577 89 563 145Q516 137 516 175Q478 170 469 186L647 200Z"/><path d="M248 211Q292 201 317 204Q342 182 357 200Q387 193 407 214Z" opacity=".54"/></g>
+<g filter="url(#rough)">
+<path fill="url(#haze)" d="M-30 144L196 228 249 215 292 221 348 207 386 226 477 196 532 208 579 184 634 185V390H-30Z"/>
+<path fill="#5794e5" d="M-30 182L70 216 119 204 264 259 340 245 418 239 548 194 568 196 630 171V390H-30Z"/>
+<path fill="#397cd4" d="M-30 180L63 196 126 223 204 242 301 270 372 257 425 262 518 236 615 198 634 377H-30Z"/>
+<path fill="url(#base)" d="M-20 245Q135 241 245 278T478 270L524 264 630 225V390H-20Z"/>
+</g><path fill="url(#fade)" d="M0 0h600v370H0z"/></svg>

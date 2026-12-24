@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.format-tools/
+*.zip
+.env
+.env.*
+!.env.example
+*.log
+*.pem
+*.key
+.ruff_cache/
