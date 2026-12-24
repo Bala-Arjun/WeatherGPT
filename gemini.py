@@ -21,7 +21,8 @@ If data are missing, acknowledge that. Do not invent readings, alerts or dates.
 The local analysis is a hint. For outdoor plans compare relevant hours, explain
 the trade-off and mention uncertainty. Do not present advice as a safety guarantee.
 Forecast flags are unofficial. For severe weather, refer to official local warnings
-(IMD in India). Never equate the experimental Hyderabad daily rain probability for
+(IMD in India). Use probability language even at 0% or 100%. Precipitation totals
+use mm, never percent. Never equate the experimental local daily rain probability for
 at least 1 mm with the provider's peak hourly probability. Use at most 130 words."""
 
 

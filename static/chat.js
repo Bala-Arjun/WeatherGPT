@@ -73,7 +73,7 @@ async function answer(q) {
       wet.rain +
       " mm)\n" +
       tr(
-        "Open Climate to explore all ten years.",
+        "Open Insights → Climate to explore all ten years.",
         "వివరాలకు వాతావరణం చూడండి.",
         "सभी वर्ष जलवायु में देखें।",
       )
@@ -116,8 +116,16 @@ async function answer(q) {
         .join("\n")
     );
   if (q.current && !day && q.intent === "rain")
-    return title + clock(c.time) + " · " + condition(c.weather_code,c.is_day) +
-      " · " + rain + " " + pct(h.precipitation_probability[nowIndex()]);
+    return (
+      title +
+      clock(c.time) +
+      " · " +
+      condition(c.weather_code, c.is_day) +
+      " · " +
+      rain +
+      " " +
+      pct(h.precipitation_probability[nowIndex()])
+    );
   const specific = q.hour != null || q.period != null;
   const slots = h.time
     .map((t, i) => i)
@@ -331,7 +339,7 @@ function showEngine(configured) {
   $("engine").dataset.active = String(active);
 }
 async function checkEngine() {
-  const {configured} = await api("assistant");
+  const { configured } = await api("assistant");
   showEngine(configured);
   return configured;
 }
@@ -347,41 +355,117 @@ $("engine").onclick = async () => {
       ? "Local assistant active. To enable Gemini, add your Google AI Studio key after GEMINI_API_KEY= in the project’s .env file. Save it and ask a question."
       : "The local assistant is active. You can ask about temperatures, rain, forecasts and outdoor plans.";
   el.append(p);
-  if (ready) addButton(el, localOnly ? "Enable Gemini" : "Use local assistant only", () => {
-    localOnly = !localOnly;
-    localStorage.localOnly = localOnly ? "yes" : "no";
-    showEngine(ready);
-    $("modal").close();
-  });
+  if (ready)
+    addButton(
+      el,
+      localOnly ? "Enable Gemini" : "Use local assistant only",
+      () => {
+        localOnly = !localOnly;
+        localStorage.localOnly = localOnly ? "yes" : "no";
+        showEngine(ready);
+        $("modal").close();
+      },
+    );
 };
-function labelAnswer(el, source) {
+let reading = null;
+function stopReading() {
+  if (!reading) return;
+  const old = reading;
+  reading = null;
+  old.restore();
+  window.speechSynthesis.cancel();
+}
+function labelAnswer(el, source, language = lang) {
+  const answerText = el.textContent;
   const note = document.createElement("small");
   note.className = "source";
   note.textContent = source;
+  const speak = document.createElement("button");
+  const readLabel = tr("Read aloud", "చదివి వినిపించు", "सुनें");
+  const restore = () => {
+    speak.innerHTML = icon("speak") + readLabel;
+    speak.setAttribute("aria-pressed", "false");
+  };
+  restore();
+  speak.title = "Read with browser voice";
+  speak.onclick = () => {
+    const same = reading?.button === speak;
+    stopReading();
+    if (same) return;
+    const synth = window.speechSynthesis;
+    if (!synth || !window.SpeechSynthesisUtterance)
+      return toast("Voice playback unavailable in this browser.");
+    const locale = language + "-IN";
+    const voices = synth.getVoices();
+    const voice =
+      voices.find((v) => v.lang.replace("_", "-") === locale) ||
+      voices.find((v) => v.lang.startsWith(language));
+    if (voices.length && !voice)
+      return toast(
+        tr(
+          "Install a matching voice on your device.",
+          "మీ పరికరంలో తెలుగు వాయిస్ ఇన్‌స్టాల్ చేయండి.",
+          "अपने डिवाइस पर हिंदी आवाज़ इंस्टॉल करें।",
+        ),
+      );
+    const utterance = new SpeechSynthesisUtterance(
+      answerText.replaceAll(" · ", ", ").replaceAll("**", ""),
+    );
+    utterance.lang = locale;
+    if (voice) utterance.voice = voice;
+    reading = { button: speak, restore, utterance };
+    speak.innerHTML = icon("stop") + tr("Stop", "ఆపు", "रोकें");
+    speak.setAttribute("aria-pressed", "true");
+    utterance.onend = utterance.onerror = (e) => {
+      if (reading?.utterance !== utterance) return;
+      restore();
+      reading = null;
+      if (e.error) toast("Voice unavailable. Check browser and device voices.");
+    };
+    synth.speak(utterance);
+  };
+  note.append(speak);
   el.append(note);
 }
+window.addEventListener("pagehide", stopReading);
 async function consultGemini(text, analysis, q) {
-  if (localOnly || weather.sample || weather.stale) return {source:"local"};
-  const day = q.weekday == null ? q.day : (q.weekday + 8 - localDate(weather.daily.time[0]).getDay()) % 7;
-  const history = session.messages.slice(-4).map(m => ({role:m.role,text:m.text.slice(0,500)}));
+  if (localOnly || weather.sample || weather.stale) return { source: "local" };
+  const day =
+    q.weekday == null
+      ? q.day
+      : (q.weekday + 8 - localDate(weather.daily.time[0]).getDay()) % 7;
+  const history = session.messages
+    .slice(-4)
+    .map((m) => ({ role: m.role, text: m.text.slice(0, 500) }));
   const result = await api("assistant" + coord(place), {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({text,analysis:analysis.slice(0,2500),day,lang,unit,history,
-      time:weather.current.time,place:place.name,snapshot:weather.snapshot}),
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text,
+      analysis: analysis.slice(0, 2500),
+      day,
+      lang,
+      unit,
+      history,
+      time: weather.current.time,
+      place: place.name,
+      snapshot: weather.snapshot,
+    }),
   });
   showEngine(result.reason !== "missing");
   return result;
 }
-function bubble(role, text, source) {
+function bubble(role, text, source, language) {
   const b = document.createElement("div");
   b.className = "bubble " + role;
   b.textContent = text;
-  if (source) labelAnswer(b, source);
+  if (source) labelAnswer(b, source, language);
   $("thread").append(b);
   $("thread").scrollTop = $("thread").scrollHeight;
   return b;
 }
 function reset(s = { id: Date.now(), messages: [] }) {
+  stopReading();
   generation++;
   session = s;
   pending = false;
@@ -389,7 +473,7 @@ function reset(s = { id: Date.now(), messages: [] }) {
   previous = {};
   $("thread").replaceChildren();
   $("intro").hidden = !!s.messages.length;
-  s.messages.forEach((m) => bubble(m.role, m.text, m.source));
+  s.messages.forEach((m) => bubble(m.role, m.text, m.source, m.lang));
   $("query").value = "";
 }
 async function ask(text) {
@@ -406,7 +490,8 @@ async function ask(text) {
   $("query").value = "";
   bubble("user", text);
   const out = bubble("bot", "…");
-  let response, source = "Local";
+  let response,
+    source = "Local";
   try {
     const q = await api("parse", {
       method: "POST",
@@ -435,26 +520,54 @@ async function ask(text) {
     )
       q.intent = previous.intent;
     if (q.day == null && q.weekday == null && q.follow) q.day = previous.day;
+    if (/\baqi\b|air quality|pm2\.5|pm10|గాలి నాణ్యత|वायु गुणवत्ता/i.test(text))
+      q.intent = "air";
     previous = q;
     const selected = place;
-    response =
-      (weather.sample
-        ? "Offline demo · " + weather.current.time.slice(0, 10) + "\n"
-        : "") + (await answer(q));
+    if (q.intent === "air") {
+      await refreshAir(selected);
+      if (!airData || selected !== place) throw Error();
+      const air = airData.current;
+      response =
+        place.name +
+        " · " +
+        tr(
+          "Current air quality",
+          "ప్రస్తుత గాలి నాణ్యత",
+          "वर्तमान वायु गुणवत्ता",
+        ) +
+        " · " +
+        clock(air.time) +
+        "\nUS AQI " +
+        air.us_aqi +
+        " · " +
+        forecastTools.airBand(air.us_aqi).label +
+        "\nPM2.5 " +
+        (air.pm2_5 ?? "—") +
+        " µg/m³ · PM10 " +
+        (air.pm10 ?? "—") +
+        " µg/m³\nCAMS / Open-Meteo";
+    } else
+      response =
+        (weather.sample
+          ? "Offline demo · " + weather.current.time.slice(0, 10) + "\n"
+          : "") + (await answer(q));
     if (id !== generation) return;
     if (selected === place) {
-      const result = await consultGemini(text, response, q).catch(() => ({reason:"unavailable"}));
+      const result = await consultGemini(text, response, q).catch(() => ({
+        reason: "unavailable",
+      }));
       if (result.source === "gemini" && result.answer) {
         response = result.answer;
         source = "Gemini";
       } else if (result.reason && result.reason !== "missing") {
         const reasons = {
-          quota:"Gemini quota reached",
-          key:"Check Gemini key",
-          access:"Check Gemini key or access",
-          request:"Check Gemini key or request",
-          model:"Gemini model unavailable",
-          refresh:"Refresh weather data",
+          quota: "Gemini quota reached",
+          key: "Check Gemini key",
+          access: "Check Gemini key or access",
+          request: "Check Gemini key or request",
+          model: "Gemini model unavailable",
+          refresh: "Refresh weather data",
         };
         source = "Local · " + (reasons[result.reason] || "Gemini unavailable");
       }
@@ -464,10 +577,15 @@ async function ask(text) {
   }
   if (id !== generation) return;
   out.textContent = response;
-  labelAnswer(out, source);
+  const replyLang = /[\u0c00-\u0c7f]/.test(response)
+    ? "te"
+    : /[\u0900-\u097f]/.test(response)
+      ? "hi"
+      : "en";
+  labelAnswer(out, source, replyLang);
   session.messages.push(
     { role: "user", text },
-    { role: "bot", text: response, source },
+    { role: "bot", text: response, source, lang: replyLang },
   );
   historyList = [
     session,
@@ -521,6 +639,7 @@ $("mic").onclick = () => {
     return;
   }
   const rec = (listening = new Recognition());
+  stopReading();
   rec.lang = lang + "-IN";
   rec.onstart = () => {
     $("mic").style.color = "#f04444";

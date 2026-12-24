@@ -7,8 +7,15 @@
     <title>WeatherGPT · Weather assistant</title>
     <link rel="icon" href="logo.svg" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="leaflet/leaflet.css" />
+    <link rel="stylesheet" href="explore.css" />
+    <script defer src="leaflet/leaflet.js"></script>
     <script defer src="art.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="forecast-tools.js"></script>
+    <script defer src="explore.js"></script>
+    <script defer src="journey.js"></script>
+    <script defer src="insights.js"></script>
     <script defer src="chat.js"></script>
   </head>
   <body>
@@ -19,6 +26,8 @@
       <nav>
         <button data-tab="assistant" class="active">
           <i data-i="spark"></i><span id="assistText">Assistant</span></button
+        ><button data-tab="explore">
+          <i data-i="map"></i><span id="exploreText">Explore</span></button
         ><button data-tab="climate">
           <i data-i="chart"></i><span id="climText">Climate</span></button
         ><button data-tab="alerts">
@@ -26,6 +35,9 @@
         </button>
       </nav>
       <div class="prefs">
+        <button id="theme" title="Dark mode" aria-label="Dark mode">
+          <i data-i="moon"></i>
+        </button>
         <label
           ><i data-i="globe"></i
           ><select id="lang" aria-label="Language">
@@ -42,7 +54,13 @@
           <div class="toolbar">
             <button id="history">
               <i data-i="history"></i><span id="histText">History</span></button
-            ><button id="engine" title="Assistant settings" aria-label="Assistant settings">Local</button><button id="reset">
+            ><button
+              id="engine"
+              title="Assistant settings"
+              aria-label="Assistant settings"
+            >
+              Local</button
+            ><button id="reset">
               <i data-i="plus"></i><span id="newText">New chat</span>
             </button>
           </div>
@@ -78,6 +96,8 @@
       </section>
       <aside>
         <section id="now">
+          <div id="atmosphere" aria-hidden="true"></div>
+          <button id="aqi" title="Air quality">AQI …</button>
           <button id="place">
             <i data-i="pin"></i><span id="city">Hyderabad</span
             ><i data-i="down"></i>

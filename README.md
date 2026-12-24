@@ -1,5 +1,25 @@
 # WeatherGPT
 
+[Try the deployed app](https://weathergpt-mlrit.onrender.com/)
+
+## What's new
+
+| Where to go | What to try |
+|---|---|
+| Explore → Map | Pan and zoom. Switch between temperature, rain probability and US AQI. Select a marker or any map point and use it for your forecast. |
+| Explore → Compare | Compare your location and up to three other places across seven local forecast days. |
+| Explore → Route | Choose two cities, adjust departure time and check the driving route. Select a stop to focus the map. |
+| Explore → Air quality | Check modeled US AQI, PM2.5 and PM10, then select one of the 24 hourly bars. The AQI badge opens the same view. |
+| Insights → ML insights | Inspect results for Hyderabad, Chennai, Bengaluru, Mumbai and Delhi. Select a model for its ROC curve, confusion matrix and monthly rain-day counts. |
+| Assistant | Select Read aloud on a reply. Playback uses a matching English, Telugu or Hindi voice if supported by the device. |
+| Appearance | Toggle the sun or moon to save a theme. The current weather card uses local day/night and weather conditions. Motion follows the device's reduced-motion preference. |
+
+The driving planner uses OSRM road segment durations to space 3–7 readings by travel time. It matches each estimated arrival to the forecast hour in UTC and displays times in the viewer's time zone. Traffic, breaks and delays are excluded. The public routing service is intended for small demonstrations.
+
+Maps use [Leaflet](https://leafletjs.com/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The browser requests map tiles from OpenStreetMap, sends road endpoints to [OSRM](https://project-osrm.org/) on request, and asks [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) for CAMS air-quality estimates. US AQI uses a different scale from India's national index. Browser voice services may process text online.
+
+Run `python evaluate_models.py` to regenerate the three-model report in `static/evaluation.json` from the bundled 2010–2025 ERA5 archives. Each city uses the same chronological split for random forest, histogram gradient boosting and standardized logistic regression. Monthly counts aggregate 2023–25. A predicted rain day uses a 50% probability threshold. Only the random forest supplies live next-day estimates. Run `node --test tests/forecast.test.js` to test the browser calculations.
+
 A CSE mini-project inspired by [SIH26068](https://www.sih.gov.in/sih2026PS). WeatherGPT answers local weather questions in English, Telugu and Hindi, helps compare outdoor time slots, and shows annual temperature and rainfall summaries. The app runs on a laptop and adapts to phone-sized screens.
 
 ## Deploy on Render
@@ -34,8 +54,8 @@ When Gemini is enabled, the Flask backend sends the question, up to four earlier
 2. Ask **Will it rain today?** Follow up with **What about tomorrow?** Explain why the two probabilities refer to different events.
 3. Ask **Best time to play cricket tomorrow?** The app compares daytime slots using rain probability, wind, UV and distance from 24°C. It skips thunderstorms, high winds, heat and high rain probability. These thresholds are project choices.
 4. Select Telugu and ask **రేపు హైదరాబాద్‌లో వర్షం పడుతుందా?** Switch to Hindi and ask **कल मौसम कैसा रहेगा?** The language menu sets the reply language and speech recognizer. Tap the mic in a supported browser, review the transcript, then send.
-5. Open **Climate**, switch to precipitation, and identify the wettest year. In **Alerts**, show the Hyderabad model and the link to IMD.
-6. Search for Chennai using the city selector or type **Weather in Chennai tomorrow at 5 pm**. The Hyderabad model is hidden outside its region. Choose **MLRIT · Dundigal** for an approximate local forecast.
+5. Open **Insights → Climate**, switch to precipitation, and identify the wettest year. In **Alerts**, show the Hyderabad model and the link to IMD.
+6. Search for Chennai using the city selector or type **Weather in Chennai tomorrow at 5 pm**. WeatherGPT selects the Chennai model when you change location. Choose **MLRIT · Dundigal** for an approximate local forecast.
 
 ## How it works
 
@@ -56,7 +76,7 @@ The backend caches forecasts for ten minutes, with a manual refresh in the foote
 
 ## Rain model and evaluation
 
-The experiment predicts whether tomorrow's precipitation in Hyderabad reaches 1 mm. Inputs are month encoded as sine and cosine, today's high and low, precipitation, peak wind speed, and trailing three-day and seven-day precipitation totals. Each training row uses only dates before its target. The first week supplies lagged features. The model is fitted in memory on first local use with a fixed random seed.
+Each city's experiment predicts whether tomorrow's precipitation reaches 1 mm. The results below are for Hyderabad. Inputs are month encoded as sine and cosine, today's high and low, precipitation, peak wind speed, and trailing three-day and seven-day precipitation totals. Each training row uses only dates before its target. The first week supplies lagged features. The random forest is fitted in memory on first use in each region with a fixed random seed.
 
 | Measure | Result |
 |---|---|
@@ -67,7 +87,7 @@ The experiment predicts whether tomorrow's precipitation in Hyderabad reaches 1 
 | Monthly frequency baseline Brier score | 0.151 |
 | ROC AUC | 0.924 |
 
-The Brier score averages the squared difference between the predicted probability and the observed binary outcome. Lower is better. The baseline is the historical rain frequency for the month of the feature day, computed from training years. The test is retrospective on reanalysis data. Live inputs include estimates for the rest of today, and the live model has not been prospectively validated. The app displays the experiment near Hyderabad only. The provider's peak hourly precipitation probability and the model's daily ≥1 mm probability answer different questions.
+The Brier score averages the squared difference between the predicted probability and the observed binary outcome. Lower is better. The baseline is the historical rain frequency for the month of the feature day, computed from training years. The test is retrospective on reanalysis data. Live inputs include estimates for the rest of today, and the live model has not been prospectively validated. The app selects a separate model within 0.25 degrees of each city centre. The provider's peak hourly precipitation probability and the model's daily ≥1 mm probability answer different questions.
 
 Run `python -m unittest discover -s tests -v` to check the parser, API validation, cache, forecast shape, fallback and holdout performance offline. Run `python train.py` to download the archive again, recompute metrics and replace the bundled training data. Restart the server after retraining.
 

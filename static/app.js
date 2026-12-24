@@ -78,7 +78,8 @@ function translate() {
   $("units").textContent = "°" + unit;
   const labels = {
     assistText: ["Assistant", "సహాయకుడు", "सहायक"],
-    climText: ["Climate", "వాతావరణం", "जलवायु"],
+    exploreText: ["Explore", "మ్యాప్", "नक्शा"],
+    climText: ["Insights", "విశ్లేషణ", "विश्लेषण"],
     alertText: ["Alerts", "హెచ్చరికలు", "चेतावनी"],
     histText: ["History", "చరిత్ర", "इतिहास"],
     newText: ["New chat", "కొత్త చాట్", "नई चैट"],
@@ -134,6 +135,8 @@ function render() {
   const c = weather.current,
     d = weather.daily,
     h = weather.hourly;
+  updateSky(c);
+  refreshAir(place);
   const metrics = [
     ["drop", tr("Humidity", "తేమ", "नमी"), pct(c.relative_humidity_2m)],
     ["wind", tr("Wind", "గాలి", "हवा"), Math.round(c.wind_speed_10m) + " km/h"],
@@ -143,7 +146,13 @@ function render() {
       pct(h.precipitation_probability[nowIndex()]),
     ],
   ];
-  $("city").textContent = place.name + (weather.sample ? " · Offline demo" : weather.stale ? " · Saved forecast" : "");
+  $("city").textContent =
+    place.name +
+    (weather.sample
+      ? " · Offline demo"
+      : weather.stale
+        ? " · Saved forecast"
+        : "");
   $("conditions").innerHTML =
     '<div class="date">' +
     dateLabel(c.time, { weekday: "long", day: "numeric", month: "short" }) +
@@ -225,26 +234,36 @@ function render() {
 }
 async function browserForecast(p) {
   const params = new URLSearchParams({
-    latitude:p.lat, longitude:p.lon, timezone:"auto",past_days:7,forecast_days:7,
-    current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m",
-    hourly:"temperature_2m,precipitation_probability,weather_code,wind_speed_10m,relative_humidity_2m,is_day,uv_index",
-    daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
+    latitude: p.lat,
+    longitude: p.lon,
+    timezone: "auto",
+    past_days: 7,
+    forecast_days: 7,
+    current:
+      "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m",
+    hourly:
+      "temperature_2m,precipitation_probability,weather_code,wind_speed_10m,relative_humidity_2m,is_day,uv_index",
+    daily:
+      "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset",
   });
   const r = await fetch("https://api.open-meteo.com/v1/forecast?" + params, {
-    signal: AbortSignal.timeout(12000),referrerPolicy:"no-referrer",
+    signal: AbortSignal.timeout(12000),
+    referrerPolicy: "no-referrer",
   });
   if (!r.ok) throw Error("Forecast unavailable");
-  return api("weather"+coord(p),{
-    method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(await r.json()),
+  return api("weather" + coord(p), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(await r.json()),
   });
 }
 async function load(p, force = false) {
   const id = ++weatherSeq;
   $("city").textContent = p.name + "…";
   try {
-    const serverForecast = () => api("weather" + coord(p) + (force ? "&refresh=1" : ""));
-    const w = ["localhost","127.0.0.1"].includes(location.hostname)
+    const serverForecast = () =>
+      api("weather" + coord(p) + (force ? "&refresh=1" : ""));
+    const w = ["localhost", "127.0.0.1"].includes(location.hostname)
       ? await serverForecast().catch(() => browserForecast(p))
       : await browserForecast(p).catch(serverForecast);
     if (id !== weatherSeq) return false;
@@ -309,6 +328,7 @@ function risk() {
 }
 let detailId = 0;
 async function showTab(next) {
+  closeMap();
   tab = next;
   const id = ++detailId;
   document
@@ -318,6 +338,9 @@ async function showTab(next) {
   $("detail").hidden = tab === "assistant";
   if (tab === "assistant") return;
   const box = $("detail");
+  box.scrollTop = 0;
+  if (tab === "explore") return explorePanel(box, id);
+  if (tab === "climate" && insightMode === "models") return modelPanel(box, id);
   box.innerHTML =
     "<h2>" +
     $(tab === "climate" ? "climText" : "alertText").textContent +
@@ -349,9 +372,9 @@ async function showTab(next) {
       box.innerHTML +=
         "<h3>" +
         tr(
-          "Hyderabad rain model",
-          "హైదరాబాద్ వర్ష అంచనా",
-          "हैदराबाद वर्षा मॉडल",
+          weather.ml.region + " rain model",
+          weather.ml.region + " వర్ష అంచనా",
+          weather.ml.region + " वर्षा मॉडल",
         ) +
         '</h3><div class="block">' +
         tr("Tomorrow", "రేపు", "कल") +
@@ -366,7 +389,14 @@ async function showTab(next) {
         "</p></div>";
     return;
   }
-  box.innerHTML += '<p>ERA5 · Open-Meteo</p><div id="chart">…</div>';
+  box.innerHTML =
+    insightNav() +
+    "<h2>" +
+    tr("Climate", "వాతావరణం", "जलवायु") +
+    " · " +
+    esc(place.name) +
+    '</h2><p>ERA5 · Open-Meteo</p><div id="chart">…</div>';
+  bindInsights();
   try {
     const years = await api("climate" + coord(place));
     if (id !== detailId) return;
@@ -430,7 +460,7 @@ function addButton(el, label, callback) {
   el.append(b);
 }
 $("close").onclick = () => $("modal").close();
-$("place").onclick = () => {
+function pickPlace(onChoose, title) {
   const el = modal(tr("Change location", "ప్రాంతం మార్చండి", "स्थान बदलें"));
   el.innerHTML =
     '<input id="find" autocomplete="off" placeholder="Search city…" aria-label="Search city"><button id="gps">' +
@@ -439,9 +469,9 @@ $("place").onclick = () => {
     '</button><div id="places"></div>';
   const choose = (p) => {
     $("modal").close();
-    previous = {};
-    load(p);
+    onChoose(p);
   };
+  if (title) $("modalTitle").textContent = title;
   $("gps").onclick = () =>
     navigator.geolocation
       ? navigator.geolocation.getCurrentPosition(
@@ -469,6 +499,9 @@ $("place").onclick = () => {
         { name: "MLRIT · Dundigal", lat: 17.59, lon: 78.44 },
         { name: "Delhi", lat: 28.65, lon: 77.23 },
         { name: "Mumbai", lat: 19.076, lon: 72.878 },
+        { name: "Bengaluru", lat: 12.9716, lon: 77.5946 },
+        { name: "Chennai", lat: 13.0878, lon: 80.2785 },
+        { name: "Vijayawada", lat: 16.506, lon: 80.648 },
       ].forEach((p) => addButton(results, p.name, () => choose(p)));
       return;
     }
@@ -492,7 +525,12 @@ $("place").onclick = () => {
   }
   input.oninput = search;
   search();
-};
+}
+$("place").onclick = () =>
+  pickPlace((p) => {
+    previous = {};
+    load(p);
+  });
 $("week").onclick = () => {
   hourly = false;
   if (weather) render();

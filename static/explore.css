@@ -1,0 +1,814 @@
+html {
+  --surface: white;
+  --soft: #eef5ff;
+  --accent: #1874f8;
+  --secondary: #4e6485;
+  --shadow: #17396413;
+}
+nav button {
+  padding: 0 14px;
+}
+#theme {
+  width: 42px;
+}
+#now {
+  isolation: isolate;
+}
+#place {
+  max-width: calc(100% - 88px);
+  z-index: 2;
+  position: relative;
+}
+#aqi {
+  position: absolute;
+  z-index: 3;
+  right: 21px;
+  top: 22px;
+  color: white;
+  border-radius: 22px;
+  font-size: 12px;
+  background: #143e804f;
+  border: 1px solid #fff5;
+  padding: 6px 10px;
+  gap: 6px;
+}
+#aqi i {
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #ffffffa6;
+}
+#aqi:hover {
+  background: #123b85;
+}
+#atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#atmosphere b {
+  position: absolute;
+}
+#atmosphere:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent, #fff2, transparent);
+  animation: drift 10s ease-in-out infinite alternate;
+}
+body[data-sky="cloudy"] #atmosphere {
+  background: #4b6a945e;
+}
+body[data-sky="rain"] #atmosphere,
+body[data-sky="storm"] #atmosphere {
+  background: linear-gradient(#213758bf, #203d694d);
+}
+body[data-sky="storm"] #atmosphere {
+  background-color: #18245166;
+}
+body[data-sky="snow"] #atmosphere {
+  background: #6786b992;
+}
+body[data-day="0"] #atmosphere {
+  background: linear-gradient(#0c1745f5, #342855ab, #0a1e48ad);
+}
+body[data-day="0"]:before {
+  background: linear-gradient(155deg, #bdc8f4, #eef1ff 52%, #ccd6f8);
+}
+body[data-sky="night"] #atmosphere b {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: white;
+  animation: twinkle 3s infinite alternate;
+}
+body:is([data-sky="rain"], [data-sky="storm"]) #atmosphere b {
+  height: 19px;
+  width: 1px;
+  background: #fff6;
+  animation-name: fall;
+  animation-duration: 1.4s;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+body[data-sky="snow"] #atmosphere b {
+  height: 5px;
+  width: 5px;
+  border-radius: 50%;
+  background: #fff9;
+  animation-name: fall;
+  animation-duration: 6s;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+#conditions .art {
+  animation: float 5s ease-in-out infinite;
+}
+@keyframes float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(-65%);
+  }
+  to {
+    transform: translateX(60%);
+  }
+}
+@keyframes twinkle {
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes fall {
+  from {
+    transform: translate(32px, -360px) rotate(8deg);
+  }
+  to {
+    transform: translate(-55px, 360px) rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:after,
+  *:before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.source button {
+  color: var(--blue);
+  padding: 2px 6px;
+  font-weight: 700;
+}
+.source .icon {
+  width: 16px;
+}
+#detail {
+  padding: 24px 28px;
+  scrollbar-width: thin;
+}
+#detail h2 {
+  letter-spacing: -0.8px;
+  line-height: 1.35;
+  font-size: 25px;
+}
+#detail h3 {
+  margin: 18px 0 6px;
+  font-size: 17px;
+}
+#detail small,
+#detail p {
+  font-size: 13px;
+  color: var(--secondary);
+}
+#detail .primary {
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 10px 14px;
+}
+#detail .primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.toolTabs,
+.days,
+.picks,
+.routeBar,
+.pills,
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toolTabs {
+  background: var(--soft);
+  padding: 5px;
+  border-radius: 15px;
+  margin-bottom: 21px;
+  gap: 2px;
+}
+.toolTabs button,
+.days button {
+  flex: 1;
+  font-size: 14px;
+  padding: 8px 2px;
+  color: var(--secondary);
+  line-height: 1.45;
+}
+#detail [aria-pressed="true"] {
+  color: var(--blue);
+  box-shadow: 0 2px 6px var(--shadow);
+  background: var(--surface);
+}
+.toolHead {
+  gap: 8px;
+  margin: 0 0 16px;
+  flex-wrap: wrap;
+}
+#recenter {
+  color: var(--blue);
+  font-size: 13px;
+  padding: 6px 10px;
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+#toolView .toolTabs {
+  margin-bottom: 13px;
+}
+#toolView .toolTabs button {
+  font-size: 13px;
+  padding: 6px 2px;
+}
+.geo {
+  height: clamp(300px, 43vh, 445px);
+  border-radius: 18px;
+  background: #dbe9f7;
+  isolation: isolate;
+  z-index: 0;
+  font:
+    12px Manrope,
+    sans-serif;
+}
+.geo button,
+.geo a {
+  font-family: inherit;
+}
+.geo .leaflet-control-attribution {
+  font-size: 10px;
+}
+.geo .mapChip span {
+  background: var(--blue);
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: white;
+  font-weight: 800;
+  font-size: 13px;
+  border: 2px solid white;
+  border-radius: 14px;
+  box-shadow: 0 3px 7px #0a214645;
+  text-shadow: 0 1px 3px #14305066;
+}
+.geo .mapChip:hover {
+  z-index: 900 !important;
+}
+#mapReadout {
+  margin: 12px 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  gap: 8px;
+}
+#mapReadout button {
+  flex: none;
+}
+#toast {
+  z-index: 2100;
+}
+.picks {
+  flex-wrap: wrap;
+}
+.picks button,
+.routeBar button,
+.routeTime select,
+#modelCity {
+  background: var(--soft);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 12px;
+  border-radius: 12px;
+}
+.picks .icon {
+  width: 14px;
+  height: 14px;
+}
+.picks button:disabled {
+  color: var(--ink);
+  cursor: default;
+  opacity: 1;
+}
+.days {
+  margin: 18px 0;
+  gap: 2px;
+}
+#detail .days button {
+  font-size: 13px;
+}
+#detail .days [aria-pressed="true"] {
+  background: #186cf1;
+  color: white;
+}
+.compareGrid,
+.charts,
+.matrix,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.compareGrid article,
+.charts > div,
+.stats > div,
+.modelBanner,
+.airMain {
+  background: var(--soft);
+  border-radius: 17px;
+  padding: 17px;
+}
+.compareGrid article {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.compareGrid .art {
+  width: 47px;
+  flex: none;
+}
+.compareGrid strong,
+.stats strong {
+  font-size: 26px;
+  letter-spacing: -0.7px;
+}
+.pills {
+  margin-top: 8px;
+  color: var(--secondary);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.pills .icon {
+  color: var(--blue);
+}
+.pills .icon:nth-child(2) {
+  margin-left: 10px;
+}
+.routeBar,
+.routeTime {
+  margin: 14px 0;
+}
+.routeBar button:not(#swap) {
+  display: block;
+  flex: 1;
+  text-align: left;
+}
+.routeBar b,
+.routeBar small,
+.routeRow small,
+.stats strong,
+.modelBanner small,
+.matrix strong {
+  display: block;
+}
+.routeBar b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.routeTime label {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  font-size: 13px;
+}
+.routeMap {
+  height: 225px;
+}
+.routeRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  gap: 8px;
+  text-align: left;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.routeRow span:last-child {
+  text-align: right;
+}
+.routeRow:hover {
+  background: var(--soft);
+}
+.airMain,
+.modelBanner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 18px 0;
+}
+.airMain {
+  border-left: 7px solid var(--tone);
+}
+.airMain strong,
+.modelBanner strong {
+  font-size: 46px;
+  line-height: 1.25;
+  letter-spacing: -2px;
+}
+.airMain b {
+  font-size: 19px;
+}
+.airBars,
+.pairs {
+  height: 122px;
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+  margin: 14px 0 3px;
+}
+.airBars button,
+.pairs i {
+  background: var(--tone);
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  padding: 0;
+  opacity: 0.88;
+}
+.airBars button:hover,
+.airBars button:focus {
+  opacity: 1;
+  outline: 2px solid var(--ink);
+}
+.modelList {
+  margin: 14px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.modelList > * {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  grid-template-columns: 1.8fr 1fr 1fr;
+  gap: 5px;
+  text-align: right;
+  font-size: 14px;
+  padding: 10px 15px;
+  border-radius: 0;
+}
+.modelList > *:first-child,
+#detail .modelList button[aria-pressed="true"] {
+  background: var(--soft);
+  box-shadow: none;
+}
+.modelList > * > :first-child {
+  text-align: left;
+}
+.modelBanner {
+  background: linear-gradient(110deg, #155bee, #469eff);
+  color: white;
+}
+#detail .modelBanner small {
+  color: white;
+}
+.charts {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.charts svg {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  margin: 8px auto;
+}
+.matrix {
+  gap: 5px;
+  margin: 10px 0;
+}
+.matrix div {
+  text-align: center;
+  background: var(--surface);
+  border-radius: 9px;
+  font-size: 12px;
+  padding: 7px 0;
+}
+.matrix div:first-child,
+.matrix div:last-child {
+  background: #147de920;
+  color: var(--blue);
+}
+.matrix strong {
+  font-size: 19px;
+}
+.legend {
+  color: var(--secondary);
+  font-size: 12px;
+  gap: 16px;
+}
+.legend b:before {
+  display: inline-block;
+  content: "";
+  height: 9px;
+  width: 9px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: #3984ed;
+}
+.pairs button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 1;
+  height: 100%;
+  padding: 0 3px;
+}
+.pairs i {
+  background: #3984ed;
+}
+.pairs i:nth-child(2),
+.legend b:last-child:before {
+  background: #11b59b;
+}
+.pairs small {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  bottom: -23px;
+}
+.pairs {
+  margin-bottom: 26px;
+}
+#report .bars div {
+  grid-template-columns: 100px 1fr 55px;
+}
+#report .bars span:first-child {
+  text-align: left;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e5efff;
+  --muted: #a9bdd9;
+  --secondary: #b0c6e7;
+  --line: #314768;
+  --blue: #7fb8ff;
+  --soft: #1d3455;
+  --surface: #132641;
+  --shadow: #030a1777;
+}
+[data-theme="dark"] body {
+  background: #091423;
+}
+[data-theme="dark"] body:before {
+  background:
+    radial-gradient(ellipse at top left, #1b3e69, transparent 70%),
+    linear-gradient(135deg, #101d35, #0a1627);
+}
+[data-theme="dark"]
+  :is(
+    .panel,
+    .main,
+    dialog,
+    nav,
+    .prefs label,
+    .prefs button,
+    form,
+    #reset,
+    #suggestions button,
+    select option
+  ) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+[data-theme="dark"]
+  :is(
+    .toolbar button,
+    nav button,
+    footer,
+    footer button,
+    .switch button,
+    #mic,
+    .low
+  ) {
+  color: var(--secondary);
+}
+[data-theme="dark"]
+  :is(
+    .bot,
+    .block,
+    #content input,
+    .track,
+    nav .active,
+    #assistant #engine,
+    #suggestions button:hover
+  ) {
+  background: var(--soft);
+  border-color: var(--line);
+  color: var(--ink);
+}
+[data-theme="dark"]
+  :is(nav .active, .switch .on, #reset, a, .pop, .source, #mic:hover) {
+  color: var(--blue);
+}
+[data-theme="dark"] #assistant #engine[data-active="true"] {
+  color: #d9c5ff;
+  background: #403361;
+}
+[data-theme="dark"] .switch .on {
+  border-color: var(--blue);
+}
+[data-theme="dark"] button:not(.primary):hover {
+  background-color: #294b77;
+  color: white;
+}
+[data-theme="dark"] .user {
+  color: white;
+}
+[data-theme="dark"] .geo .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(177deg) brightness(0.82) saturate(0.83);
+}
+[data-theme="dark"] .leaflet-container a {
+  color: #175aa3;
+}
+@media (max-width: 1120px) {
+  nav button {
+    font-size: 13px;
+    padding: 0 9px;
+    gap: 6px;
+  }
+  .prefs {
+    gap: 5px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+}
+@media (min-width: 881px) and (max-width: 1010px) {
+  nav button {
+    padding: 0 10px;
+  }
+  nav .icon {
+    display: none;
+  }
+  .prefs label .icon {
+    display: none;
+  }
+  .prefs label select {
+    padding: 0 9px;
+  }
+  #detail {
+    padding: 18px;
+  }
+  .compareGrid article {
+    padding: 12px;
+  }
+}
+@media (max-width: 880px) {
+  #detail {
+    padding: 15px;
+  }
+  #theme {
+    width: 35px;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 0 2px;
+  }
+  nav button .icon {
+    width: 16px;
+  }
+  #aqi {
+    top: 12px;
+    right: 15px;
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  #conditions .art {
+    top: 30px;
+    width: 93px;
+  }
+  #detail h2 {
+    font-size: 22px;
+  }
+  .geo:not(.routeMap) {
+    height: 340px;
+  }
+}
+@media (max-width: 520px) {
+  nav button .icon,
+  .prefs label .icon:first-child {
+    display: none;
+  }
+  #conditions .art {
+    width: 78px;
+    top: 42px;
+    right: 16px;
+  }
+  #theme {
+    padding: 0;
+  }
+  .prefs label select {
+    padding-left: 9px;
+  }
+  .toolTabs button,
+  #toolView .toolTabs button {
+    font-size: 12px;
+  }
+  .toolTabs {
+    margin-bottom: 13px;
+  }
+  .charts {
+    grid-template-columns: 1fr;
+  }
+  .compareGrid {
+    gap: 8px;
+  }
+  .compareGrid article {
+    padding: 10px;
+    font-size: 12px;
+  }
+  .compareGrid .art {
+    width: 34px;
+  }
+  .compareGrid strong {
+    font-size: 21px;
+  }
+  .pills {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .pills .icon {
+    width: 14px;
+  }
+  .pills .icon:nth-child(2) {
+    margin-left: 1px;
+  }
+  .modelList > * {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .pairs button {
+    padding: 0;
+  }
+  .routeRow {
+    font-size: 13px;
+  }
+  .routeRow small {
+    font-size: 11px !important;
+  }
+  .days button {
+    font-size: 11px !important;
+  }
+}
+[data-theme="dark"] .geo .leaflet-control-attribution a {
+  color: #104e95;
+}
+[data-theme="dark"] .geo .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) contrast(0.82) saturate(0.63);
+}
+@media (max-width: 360px) {
+  .brand {
+    font-size: 16px;
+  }
+  .brand img {
+    width: 25px;
+  }
+  nav button {
+    font-size: 11px;
+  }
+  .prefs label select {
+    padding-left: 5px;
+  }
+  .prefs label .icon:last-child {
+    right: 4px;
+  }
+}
+@media (max-width: 390px) {
+  .brand {
+    font-size: 17px;
+  }
+  .prefs button,
+  #theme {
+    width: 29px;
+    height: 32px;
+  }
+  .prefs label {
+    height: 32px;
+  }
+  .prefs {
+    gap: 3px;
+  }
+  .routeTime label {
+    gap: 5px;
+  }
+  .routeTime select {
+    padding: 6px;
+  }
+  #detail .primary {
+    padding: 8px;
+    font-size: 12px;
+  }
+}

@@ -15,7 +15,7 @@ from flask import Flask, jsonify, request
 import requests
 import gemini
 from sklearn.feature_extraction.text import TfidfVectorizer
-from train import DATA, archive, features, train
+from train import DATA, archive, features, train, region_for
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.config["MAX_CONTENT_LENGTH"] = 8192
@@ -59,7 +59,7 @@ def limit_api():
 @app.after_request
 def privacy(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-Frame-Options"] = "DENY"
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
@@ -142,9 +142,9 @@ def places():
     return cached(("geo", name.lower()), 86400, fetch)
 
 
-@lru_cache(maxsize=1)
-def local_model():
-    return train(json.loads((DATA / "hyderabad.json").read_text()))
+@lru_cache(maxsize=5)
+def local_model(region):
+    return train(json.loads((DATA / (region.lower() + ".json")).read_text()))
 
 
 def weather(c):
@@ -163,12 +163,9 @@ def weather(c):
 
 def prepare_forecast(c, d):
     d["fetched"] = int(time.time())
-    if (
-        abs(c["latitude"] - 17.385) < 0.25
-        and abs(c["longitude"] - 78.486) < 0.25
-        and (DATA / "hyderabad.json").exists()
-    ):
-        model, scores = local_model()
+    region = region_for(c)
+    if region:
+        model, scores = local_model(region)
         if all(
             n is not None
             for k in (
@@ -181,6 +178,7 @@ def prepare_forecast(c, d):
         ):
             row = features(d["daily"], 7)
             d["ml"] = {
+                "region": region,
                 **scores,
                 "tomorrow": round(model.predict_proba([row])[0, 1] * 100),
             }
@@ -262,13 +260,9 @@ def sample():
 
 def climate(c):
     end = date.today().year - 1
-    if (
-        abs(c["latitude"] - 17.385) < 0.02
-        and abs(c["longitude"] - 78.486) < 0.02
-        and end == 2025
-        and (DATA / "hyderabad.json").exists()
-    ):
-        data = json.loads((DATA / "hyderabad.json").read_text())
+    region = region_for(c, 0.02)
+    if region and end == 2025:
+        data = json.loads((DATA / (region.lower() + ".json")).read_text())
     else:
         data = archive(c, f"{end - 9}-01-01", f"{end}-12-31")
     years = []

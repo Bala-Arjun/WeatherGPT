@@ -15,6 +15,26 @@ FIELDS = [
     "wind_speed_10m_max",
 ]
 HYD = {"latitude": 17.385, "longitude": 78.486}
+REGIONS = {
+    "Hyderabad": (17.385, 78.486),
+    "Chennai": (13.0878, 80.2785),
+    "Mumbai": (19.076, 72.878),
+    "Delhi": (28.65, 77.23),
+    "Bengaluru": (12.9716, 77.5946),
+}
+
+
+def region_for(c, tolerance=0.25):
+    return next(
+        (
+            name
+            for name, (lat, lon) in REGIONS.items()
+            if abs(c["latitude"] - lat) < tolerance
+            and abs(c["longitude"] - lon) < tolerance
+            and (DATA / (name.lower() + ".json")).is_file()
+        ),
+        None,
+    )
 
 
 def archive(coords, start, end):
@@ -45,10 +65,15 @@ def features(d, i):
     ]
 
 
-def train(d):
+def dataset(d):
     x = np.array([features(d, i) for i in range(6, len(d["time"]) - 1)])
     y = np.array(d["precipitation_sum"][7:]) >= 1
     split = d["time"].index("2023-01-01") - 7
+    return x, y, split
+
+
+def train(d):
+    x, y, split = dataset(d)
     model = RandomForestClassifier(
         n_estimators=100, max_depth=9, min_samples_leaf=10, random_state=42
     ).fit(x[:split], y[:split])
