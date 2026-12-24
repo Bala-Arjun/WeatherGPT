@@ -367,67 +367,12 @@ $("engine").onclick = async () => {
       },
     );
 };
-let reading = null;
-function stopReading() {
-  if (!reading) return;
-  const old = reading;
-  reading = null;
-  old.restore();
-  window.speechSynthesis.cancel();
-}
-function labelAnswer(el, source, language = lang) {
-  const answerText = el.textContent;
+function labelAnswer(el, source) {
   const note = document.createElement("small");
   note.className = "source";
   note.textContent = source;
-  const speak = document.createElement("button");
-  const readLabel = tr("Read aloud", "చదివి వినిపించు", "सुनें");
-  const restore = () => {
-    speak.innerHTML = icon("speak") + readLabel;
-    speak.setAttribute("aria-pressed", "false");
-  };
-  restore();
-  speak.title = "Read with browser voice";
-  speak.onclick = () => {
-    const same = reading?.button === speak;
-    stopReading();
-    if (same) return;
-    const synth = window.speechSynthesis;
-    if (!synth || !window.SpeechSynthesisUtterance)
-      return toast("Voice playback unavailable in this browser.");
-    const locale = language + "-IN";
-    const voices = synth.getVoices();
-    const voice =
-      voices.find((v) => v.lang.replace("_", "-") === locale) ||
-      voices.find((v) => v.lang.startsWith(language));
-    if (voices.length && !voice)
-      return toast(
-        tr(
-          "Install a matching voice on your device.",
-          "మీ పరికరంలో తెలుగు వాయిస్ ఇన్‌స్టాల్ చేయండి.",
-          "अपने डिवाइस पर हिंदी आवाज़ इंस्टॉल करें।",
-        ),
-      );
-    const utterance = new SpeechSynthesisUtterance(
-      answerText.replaceAll(" · ", ", ").replaceAll("**", ""),
-    );
-    utterance.lang = locale;
-    if (voice) utterance.voice = voice;
-    reading = { button: speak, restore, utterance };
-    speak.innerHTML = icon("stop") + tr("Stop", "ఆపు", "रोकें");
-    speak.setAttribute("aria-pressed", "true");
-    utterance.onend = utterance.onerror = (e) => {
-      if (reading?.utterance !== utterance) return;
-      restore();
-      reading = null;
-      if (e.error) toast("Voice unavailable. Check browser and device voices.");
-    };
-    synth.speak(utterance);
-  };
-  note.append(speak);
   el.append(note);
 }
-window.addEventListener("pagehide", stopReading);
 async function consultGemini(text, analysis, q) {
   if (localOnly || weather.sample || weather.stale) return { source: "local" };
   const day =
@@ -455,17 +400,16 @@ async function consultGemini(text, analysis, q) {
   showEngine(result.reason !== "missing");
   return result;
 }
-function bubble(role, text, source, language) {
+function bubble(role, text, source) {
   const b = document.createElement("div");
   b.className = "bubble " + role;
   b.textContent = text;
-  if (source) labelAnswer(b, source, language);
+  if (source) labelAnswer(b, source);
   $("thread").append(b);
   $("thread").scrollTop = $("thread").scrollHeight;
   return b;
 }
 function reset(s = { id: Date.now(), messages: [] }) {
-  stopReading();
   generation++;
   session = s;
   pending = false;
@@ -473,7 +417,7 @@ function reset(s = { id: Date.now(), messages: [] }) {
   previous = {};
   $("thread").replaceChildren();
   $("intro").hidden = !!s.messages.length;
-  s.messages.forEach((m) => bubble(m.role, m.text, m.source, m.lang));
+  s.messages.forEach((m) => bubble(m.role, m.text, m.source));
   $("query").value = "";
 }
 async function ask(text) {
@@ -577,15 +521,10 @@ async function ask(text) {
   }
   if (id !== generation) return;
   out.textContent = response;
-  const replyLang = /[\u0c00-\u0c7f]/.test(response)
-    ? "te"
-    : /[\u0900-\u097f]/.test(response)
-      ? "hi"
-      : "en";
-  labelAnswer(out, source, replyLang);
+  labelAnswer(out, source);
   session.messages.push(
     { role: "user", text },
-    { role: "bot", text: response, source, lang: replyLang },
+    { role: "bot", text: response, source },
   );
   historyList = [
     session,
@@ -639,7 +578,6 @@ $("mic").onclick = () => {
     return;
   }
   const rec = (listening = new Recognition());
-  stopReading();
   rec.lang = lang + "-IN";
   rec.onstart = () => {
     $("mic").style.color = "#f04444";

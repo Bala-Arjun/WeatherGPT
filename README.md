@@ -11,12 +11,11 @@
 | Explore → Route | Choose two cities, adjust departure time and check the driving route. Select a stop to focus the map. |
 | Explore → Air quality | Check modeled US AQI, PM2.5 and PM10, then select one of the 24 hourly bars. The AQI badge opens the same view. |
 | Insights → ML insights | Inspect results for Hyderabad, Chennai, Bengaluru, Mumbai and Delhi. Select a model for its ROC curve, confusion matrix and monthly rain-day counts. |
-| Assistant | Select Read aloud on a reply. Playback uses a matching English, Telugu or Hindi voice if supported by the device. |
 | Appearance | Toggle the sun or moon to save a theme. The current weather card uses local day/night and weather conditions. Motion follows the device's reduced-motion preference. |
 
 The driving planner uses OSRM road segment durations to space 3–7 readings by travel time. It matches each estimated arrival to the forecast hour in UTC and displays times in the viewer's time zone. Traffic, breaks and delays are excluded. The public routing service is intended for small demonstrations.
 
-Maps use [Leaflet](https://leafletjs.com/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The browser requests map tiles from OpenStreetMap, sends road endpoints to [OSRM](https://project-osrm.org/) on request, and asks [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) for CAMS air-quality estimates. US AQI uses a different scale from India's national index. Browser voice services may process text online.
+Maps use [Leaflet](https://leafletjs.com/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The browser requests map tiles from OpenStreetMap, sends road endpoints to [OSRM](https://project-osrm.org/) on request, and asks [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) for CAMS air-quality estimates. US AQI uses a different scale from India's national index.
 
 Run `python evaluate_models.py` to regenerate the three-model report in `static/evaluation.json` from the bundled 2010–2025 ERA5 archives. Each city uses the same chronological split for random forest, histogram gradient boosting and standardized logistic regression. Monthly counts aggregate 2023–25. A predicted rain day uses a 50% probability threshold. Only the random forest supplies live next-day estimates. Run `node --test tests/forecast.test.js` to test the browser calculations.
 

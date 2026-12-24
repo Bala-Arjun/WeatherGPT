@@ -139,19 +139,6 @@ body[data-sky="snow"] #atmosphere b {
     transition: none !important;
   }
 }
-.source {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.source button {
-  color: var(--blue);
-  padding: 2px 6px;
-  font-weight: 700;
-}
-.source .icon {
-  width: 16px;
-}
 #detail {
   padding: 24px 28px;
   scrollbar-width: thin;
